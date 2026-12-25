@@ -370,6 +370,48 @@ document.addEventListener('DOMContentLoaded', () => {
             const hatchedRed = window.createSpindoHatchedPattern(ctx, '#ED1B24', '#FCA5A5');
             const displayUnits = unitData.slice(0, 18);
 
+            const barValueLabelsPlugin = {
+                id: 'barValueLabels',
+                afterDatasetsDraw(chart) {
+                    const { ctx: c } = chart;
+                    const meta = chart.getDatasetMeta(0);
+                    if (!meta || !meta.data) return;
+
+                    c.save();
+                    c.font = '700 11px "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif';
+                    c.textAlign = 'center';
+                    c.textBaseline = 'bottom';
+                    c.lineJoin = 'round';
+                    c.lineWidth = 3;
+                    c.strokeStyle = isDark ? '#14161A' : '#FFFFFF';
+
+                    meta.data.forEach((bar, i) => {
+                        const u = displayUnits[i];
+                        if (!u) return;
+                        const isUnaudited = Number(u.diaudit) === 0;
+                        const val = Number(u.compliance_pct || 0);
+                        const label = isUnaudited
+                            ? '—'
+                            : (Number.isInteger(val) ? `${val}%` : `${val.toFixed(1)}%`);
+
+                        const x = bar.x;
+                        const y = Math.min(bar.y - 6, chart.chartArea.bottom - 6);
+
+                        if (isUnaudited) {
+                            c.fillStyle = isDark ? '#71717A' : '#9CA3AF';
+                        } else if (val < 90) {
+                            c.fillStyle = isDark ? '#F87171' : '#ED1B24';
+                        } else {
+                            c.fillStyle = isDark ? '#34D399' : '#111111';
+                        }
+
+                        c.strokeText(label, x, y);
+                        c.fillText(label, x, y);
+                    });
+                    c.restore();
+                },
+            };
+
             unitChart = new window.Chart(ctx, {
                 type: 'bar',
                 data: {
@@ -383,9 +425,13 @@ document.addEventListener('DOMContentLoaded', () => {
                         maxBarThickness: 32,
                     }],
                 },
+                plugins: [barValueLabelsPlugin],
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    layout: {
+                        padding: { top: 22 },
+                    },
                     plugins: {
                         legend: { display: false },
                         tooltip: {
