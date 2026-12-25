@@ -1,6 +1,4 @@
 use anyhow::{Context, Result};
-use chrono::Utc;
-use std::sync::Arc;
 use tokio_postgres::types::ToSql;
 use tokio_postgres::{Client, Transaction};
 use tokio_postgres_rustls::MakeRustlsConnect;
@@ -202,7 +200,6 @@ pub async fn insert_sync_log(
     duration_ms: i64,
     message: &str,
 ) -> Result<()> {
-    let now = Utc::now();
     let total_rows = kelompok_count + master_count + audit_count + override_count + draft_count;
     client
         .execute(
@@ -210,7 +207,7 @@ pub async fn insert_sync_log(
             INSERT INTO ik_sync_logs
                 (spreadsheet_id, triggered_by, source_hash, status, kelompok_count, master_count,
                  audit_count, override_count, draft_count, total_rows, duration_ms, message, created_at, updated_at)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$13)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW(),NOW())
             "#,
             &[
                 &spreadsheet_id,
@@ -225,7 +222,6 @@ pub async fn insert_sync_log(
                 &total_rows,
                 &(duration_ms as i32),
                 &message,
-                &now,
             ],
         )
         .await?;
@@ -255,34 +251,30 @@ async fn insert_kelompok_batch(tx: &Transaction<'_>, rows: &[KelompokUnit]) -> R
     if rows.is_empty() {
         return Ok(());
     }
-    let now = Arc::new(Utc::now());
     for chunk in rows.chunks(100) {
         let mut sql = String::from(
             "INSERT INTO ik_kelompok_units (kelompok, unit_dashboard, mesin_master, is_tubing, sort_order, created_at, updated_at) VALUES ",
         );
-        let mut params: Vec<&(dyn ToSql + Sync)> = Vec::with_capacity(chunk.len() * 6);
+        let mut params: Vec<&(dyn ToSql + Sync)> = Vec::with_capacity(chunk.len() * 5);
         let mut idx = 1usize;
         for (i, r) in chunk.iter().enumerate() {
             if i > 0 {
                 sql.push(',');
             }
             sql.push_str(&format!(
-                "(${},${},${},${},${},${},${})",
+                "(${},${},${},${},${},NOW(),NOW())",
                 idx,
                 idx + 1,
                 idx + 2,
                 idx + 3,
-                idx + 4,
-                idx + 5,
-                idx + 5
+                idx + 4
             ));
             params.push(&r.kelompok);
             params.push(&r.unit_dashboard);
             params.push(&r.mesin_master);
             params.push(&r.is_tubing);
             params.push(&r.sort_order);
-            params.push(now.as_ref());
-            idx += 6;
+            idx += 5;
         }
         tx.execute(sql.as_str(), &params).await?;
     }
@@ -293,19 +285,18 @@ async fn insert_master_batch(tx: &Transaction<'_>, rows: &[MasterDocument]) -> R
     if rows.is_empty() {
         return Ok(());
     }
-    let now = Arc::new(Utc::now());
     for chunk in rows.chunks(150) {
         let mut sql = String::from(
             "INSERT INTO ik_master_documents (row_index, area, mesin, unit_dashboard, kelompok, jenis_dokumen, kategori_utama, no_dokumen, nama_dokumen, rev, tanggal_dok, pic, lokasi_dok, kategori, keterangan, created_at, updated_at) VALUES ",
         );
-        let mut params: Vec<&(dyn ToSql + Sync)> = Vec::with_capacity(chunk.len() * 16);
+        let mut params: Vec<&(dyn ToSql + Sync)> = Vec::with_capacity(chunk.len() * 15);
         let mut idx = 1usize;
         for (i, r) in chunk.iter().enumerate() {
             if i > 0 {
                 sql.push(',');
             }
             sql.push_str(&format!(
-                "(${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${})",
+                "(${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},NOW(),NOW())",
                 idx,
                 idx + 1,
                 idx + 2,
@@ -320,9 +311,7 @@ async fn insert_master_batch(tx: &Transaction<'_>, rows: &[MasterDocument]) -> R
                 idx + 11,
                 idx + 12,
                 idx + 13,
-                idx + 14,
-                idx + 15,
-                idx + 15
+                idx + 14
             ));
             params.push(&r.row_index);
             params.push(&r.area);
@@ -339,8 +328,7 @@ async fn insert_master_batch(tx: &Transaction<'_>, rows: &[MasterDocument]) -> R
             params.push(&r.lokasi_dok);
             params.push(&r.kategori);
             params.push(&r.keterangan);
-            params.push(now.as_ref());
-            idx += 16;
+            idx += 15;
         }
         tx.execute(sql.as_str(), &params).await?;
     }
@@ -351,19 +339,18 @@ async fn insert_audit_batch(tx: &Transaction<'_>, rows: &[AuditRecord]) -> Resul
     if rows.is_empty() {
         return Ok(());
     }
-    let now = Arc::new(Utc::now());
     for chunk in rows.chunks(120) {
         let mut sql = String::from(
             "INSERT INTO ik_audit_records (row_index, audit_id, tanggal_audit_raw, audit_month, area, mesin, unit_dashboard, kelompok, jenis_dokumen, kategori_utama, no_dokumen, nama_dokumen, rev_dok, tanggal_dok, pic, lokasi_dokumen, status, temuan, evidence_url, evidence_file_id, keterangan, auditor, kode, direvisi, urutan_cek, waktu_cek, created_at, updated_at) VALUES ",
         );
-        let mut params: Vec<&(dyn ToSql + Sync)> = Vec::with_capacity(chunk.len() * 27);
+        let mut params: Vec<&(dyn ToSql + Sync)> = Vec::with_capacity(chunk.len() * 26);
         let mut idx = 1usize;
         for (i, r) in chunk.iter().enumerate() {
             if i > 0 {
                 sql.push(',');
             }
             sql.push_str(&format!(
-                "(${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${})",
+                "(${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},${},NOW(),NOW())",
                 idx,
                 idx + 1,
                 idx + 2,
@@ -389,9 +376,7 @@ async fn insert_audit_batch(tx: &Transaction<'_>, rows: &[AuditRecord]) -> Resul
                 idx + 22,
                 idx + 23,
                 idx + 24,
-                idx + 25,
-                idx + 26,
-                idx + 26
+                idx + 25
             ));
             params.push(&r.row_index);
             params.push(&r.audit_id);
@@ -419,8 +404,7 @@ async fn insert_audit_batch(tx: &Transaction<'_>, rows: &[AuditRecord]) -> Resul
             params.push(&r.direvisi);
             params.push(&r.urutan_cek);
             params.push(&r.waktu_cek);
-            params.push(now.as_ref());
-            idx += 27;
+            idx += 26;
         }
         tx.execute(sql.as_str(), &params).await?;
     }
@@ -431,27 +415,24 @@ async fn insert_override_batch(tx: &Transaction<'_>, rows: &[MonthlyOverride]) -
     if rows.is_empty() {
         return Ok(());
     }
-    let now = Arc::new(Utc::now());
     for chunk in rows.chunks(150) {
         let mut sql = String::from(
             "INSERT INTO ik_monthly_overrides (bulan, kategori, kelompok, unit, diaudit, sesuai_v, created_at, updated_at) VALUES ",
         );
-        let mut params: Vec<&(dyn ToSql + Sync)> = Vec::with_capacity(chunk.len() * 7);
+        let mut params: Vec<&(dyn ToSql + Sync)> = Vec::with_capacity(chunk.len() * 6);
         let mut idx = 1usize;
         for (i, r) in chunk.iter().enumerate() {
             if i > 0 {
                 sql.push(',');
             }
             sql.push_str(&format!(
-                "(${},${},${},${},${},${},${},${})",
+                "(${},${},${},${},${},${},NOW(),NOW())",
                 idx,
                 idx + 1,
                 idx + 2,
                 idx + 3,
                 idx + 4,
-                idx + 5,
-                idx + 6,
-                idx + 6
+                idx + 5
             ));
             params.push(&r.bulan);
             params.push(&r.kategori);
@@ -459,8 +440,7 @@ async fn insert_override_batch(tx: &Transaction<'_>, rows: &[MonthlyOverride]) -
             params.push(&r.unit);
             params.push(&r.diaudit);
             params.push(&r.sesuai_v);
-            params.push(now.as_ref());
-            idx += 7;
+            idx += 6;
         }
         tx.execute(sql.as_str(), &params).await?;
     }
@@ -471,19 +451,18 @@ async fn insert_draft_batch(tx: &Transaction<'_>, rows: &[AuditDraft]) -> Result
     if rows.is_empty() {
         return Ok(());
     }
-    let now = Arc::new(Utc::now());
     for chunk in rows.chunks(50) {
         let mut sql = String::from(
             "INSERT INTO ik_audit_drafts (draft_key, area, mesin, unit_dashboard, kelompok, audit_id, updated_at_text, auditor, total_items, count_v, count_o, count_x, items_json, created_at, updated_at) VALUES ",
         );
-        let mut params: Vec<&(dyn ToSql + Sync)> = Vec::with_capacity(chunk.len() * 14);
+        let mut params: Vec<&(dyn ToSql + Sync)> = Vec::with_capacity(chunk.len() * 13);
         let mut idx = 1usize;
         for (i, r) in chunk.iter().enumerate() {
             if i > 0 {
                 sql.push(',');
             }
             sql.push_str(&format!(
-                "(${},${},${},${},${},${},${},${},${},${},${},${},${},${},${})",
+                "(${},${},${},${},${},${},${},${},${},${},${},${},${},NOW(),NOW())",
                 idx,
                 idx + 1,
                 idx + 2,
@@ -496,9 +475,7 @@ async fn insert_draft_batch(tx: &Transaction<'_>, rows: &[AuditDraft]) -> Result
                 idx + 9,
                 idx + 10,
                 idx + 11,
-                idx + 12,
-                idx + 13,
-                idx + 13
+                idx + 12
             ));
             params.push(&r.draft_key);
             params.push(&r.area);
@@ -513,8 +490,7 @@ async fn insert_draft_batch(tx: &Transaction<'_>, rows: &[AuditDraft]) -> Result
             params.push(&r.count_o);
             params.push(&r.count_x);
             params.push(&r.items_json);
-            params.push(now.as_ref());
-            idx += 14;
+            idx += 13;
         }
         tx.execute(sql.as_str(), &params).await?;
     }
