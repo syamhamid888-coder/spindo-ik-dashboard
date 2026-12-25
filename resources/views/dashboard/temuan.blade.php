@@ -87,12 +87,109 @@
 
         {{-- Searchable DataTable --}}
         <div class="bento-card p-5">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                <div class="relative flex-1 max-w-md">
-                    <input type="text" x-model="q" placeholder="Cari No Dokumen, Nama IK, Temuan, PIC, Auditor..."
-                           class="spindo-input w-full pl-9">
-                    <svg class="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+                <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1">
+                    {{-- Search Bar --}}
+                    <div class="relative flex-1 max-w-md">
+                        <input type="text" x-model="q" placeholder="Cari No Dokumen, Nama IK, Temuan, PIC, Auditor..."
+                               class="spindo-input w-full pl-9">
+                        <svg class="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                    </div>
+
+                    {{-- Searchable & Scrollable Unit / Area Filter Combobox --}}
+                    <div class="relative w-full sm:w-64" @click.outside="unitPicker.open = false">
+                        <button type="button"
+                                @click="toggleUnitPicker()"
+                                class="spindo-input w-full flex items-center justify-between gap-2 text-left cursor-pointer"
+                                :class="(filters.unit || filters.kelompok) ? 'border-[#ED1B24]/60 bg-red-50/50 dark:bg-red-950/20' : ''">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <svg class="w-3.5 h-3.5 shrink-0" :class="(filters.unit || filters.kelompok) ? 'text-[#ED1B24]' : 'text-neutral-400'" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4h18l-7 8v6l-4 2v-8L3 4z"/></svg>
+                                <span class="truncate font-semibold" x-text="unitPickerLabel"></span>
+                            </div>
+                            <div class="flex items-center gap-1 shrink-0">
+                                <span x-show="filters.unit || filters.kelompok"
+                                      @click.stop="clearUnitFilter()"
+                                      title="Reset filter Unit/Area"
+                                      class="w-4 h-4 rounded-full bg-neutral-200 dark:bg-white/15 hover:bg-[#ED1B24] hover:text-white inline-flex items-center justify-center text-[10px] leading-none transition">
+                                    ✕
+                                </span>
+                                <svg class="w-3.5 h-3.5 text-neutral-400 transition-transform" :class="unitPicker.open ? 'rotate-180' : ''" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+                            </div>
+                        </button>
+
+                        {{-- Dropdown Panel --}}
+                        <div x-show="unitPicker.open" x-transition.opacity.duration.150ms x-cloak
+                             @keydown.escape.stop="unitPicker.open = false"
+                             class="absolute left-0 right-0 sm:w-80 mt-2 z-50 rounded-2xl bg-white dark:bg-[#181A20] border border-black/10 dark:border-white/10 shadow-xl overflow-hidden">
+                            {{-- Search input inside dropdown --}}
+                            <div class="p-2.5 border-b border-neutral-100 dark:border-white/10">
+                                <div class="relative">
+                                    <input type="text" x-ref="unitSearchInput" x-model="unitPicker.search"
+                                           @keydown.enter.prevent="selectFirstUnitMatch()"
+                                           placeholder="Ketik Unit / Area (mis. 507, Slitter, Repro)..."
+                                           class="spindo-input w-full pl-8 pr-7 py-1.5 text-xs">
+                                    <svg class="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                                    <button type="button" x-show="unitPicker.search" @click="unitPicker.search = ''"
+                                            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 dark:hover:text-white text-xs cursor-pointer">✕</button>
+                                </div>
+                            </div>
+
+                            {{-- Scrollable options list --}}
+                            <div class="max-h-64 overflow-y-auto spindo-scroll py-1.5">
+                                {{-- Reset option --}}
+                                <button type="button" @click="clearUnitFilter()"
+                                        :class="(!filters.unit && !filters.kelompok) ? 'bg-red-50 dark:bg-red-950/40 text-[#ED1B24]' : 'hover:bg-neutral-50 dark:hover:bg-white/[0.05] text-neutral-700 dark:text-neutral-200'"
+                                        class="w-full px-3.5 py-2 text-left text-xs flex items-center justify-between gap-2 transition cursor-pointer">
+                                    <span class="font-bold">Semua Unit / Area</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-white/10 text-[10px] font-bold text-neutral-500 dark:text-neutral-300" x-text="rows.length"></span>
+                                </button>
+
+                                {{-- Area / Kelompok Group --}}
+                                <template x-if="filteredUnitGroups.kelompoks.length > 0">
+                                    <div>
+                                        <div class="px-3.5 pt-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-neutral-400">
+                                            Area / Kelompok
+                                        </div>
+                                        <template x-for="g in filteredUnitGroups.kelompoks" :key="'kel-' + g.name">
+                                            <button type="button" @click="applyAreaFilter(g.name)"
+                                                    :class="filters.kelompok === g.name ? 'bg-red-50 dark:bg-red-950/40 text-[#ED1B24]' : 'hover:bg-neutral-50 dark:hover:bg-white/[0.05] text-neutral-800 dark:text-neutral-200'"
+                                                    class="w-full px-3.5 py-2 text-left text-xs flex items-center justify-between gap-2 transition cursor-pointer">
+                                                <span class="font-semibold truncate" x-text="g.name"></span>
+                                                <span class="px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-white/10 text-[10px] font-bold text-neutral-500 dark:text-neutral-300 shrink-0" x-text="g.count"></span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                {{-- Unit / Mesin Group --}}
+                                <template x-if="filteredUnitGroups.units.length > 0">
+                                    <div>
+                                        <div class="px-3.5 pt-2.5 pb-1 text-[10px] font-extrabold uppercase tracking-wider text-neutral-400">
+                                            Unit / Mesin
+                                        </div>
+                                        <template x-for="u in filteredUnitGroups.units" :key="'unit-' + u.name">
+                                            <button type="button" @click="applyUnitFilter(u.name)"
+                                                    :class="filters.unit === u.name ? 'bg-red-50 dark:bg-red-950/40 text-[#ED1B24]' : 'hover:bg-neutral-50 dark:hover:bg-white/[0.05] text-neutral-800 dark:text-neutral-200'"
+                                                    class="w-full px-3.5 py-2 text-left text-xs flex items-center justify-between gap-2 transition cursor-pointer">
+                                                <div class="min-w-0">
+                                                    <span class="font-bold block truncate" x-text="u.name"></span>
+                                                    <span class="text-[10px] text-neutral-500 block truncate" x-text="u.kelompok"></span>
+                                                </div>
+                                                <span class="px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-white/10 text-[10px] font-bold text-neutral-500 dark:text-neutral-300 shrink-0" x-text="u.count"></span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <div x-show="filteredUnitGroups.kelompoks.length === 0 && filteredUnitGroups.units.length === 0"
+                                     class="px-3.5 py-5 text-center text-xs text-neutral-500">
+                                    Unit / Area tidak ditemukan.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
+
                 <div class="flex items-center gap-2 text-xs text-neutral-500">
                     <span>Menampilkan <strong class="text-neutral-900 dark:text-white" x-text="startIndex + '–' + endIndex"></strong> dari <strong class="text-neutral-900 dark:text-white" x-text="filteredCount"></strong> baris</span>
                     <select x-model="perPage" @change="page = 1" class="spindo-input py-1.5 text-xs font-semibold cursor-pointer">
@@ -596,6 +693,7 @@ window.temuanManager = function ({ rows, counts, formOptions, autoEditId, csrfTo
     const base = window.spindoTable({
         rows,
         searchKeys: ['audit_id','unit','kelompok','no_dok','nama_dok','pic','temuan','keterangan','auditor','lokasi'],
+        filters: { unit: '', kelompok: '' },
         defaultPerPage: 20,
     });
 
@@ -605,6 +703,7 @@ window.temuanManager = function ({ rows, counts, formOptions, autoEditId, csrfTo
         csrfToken,
         toast: { show: false, type: 'success', message: '' },
 
+        unitPicker: { open: false, search: '' },
         docPicker: { search: '', showAll: false, open: true },
 
         addModal: {
@@ -672,6 +771,91 @@ window.temuanManager = function ({ rows, counts, formOptions, autoEditId, csrfTo
                 if (target) {
                     this.$nextTick(() => this.openEdit(target));
                 }
+            }
+        },
+
+        get unitPickerLabel() {
+            if (this.filters.unit) return this.filters.unit;
+            if (this.filters.kelompok) return this.filters.kelompok;
+            return 'Semua Unit / Area';
+        },
+
+        get filteredUnitGroups() {
+            const needle = (this.unitPicker.search || '').trim().toLowerCase();
+            const kelMap = new Map();
+            const unitMap = new Map();
+
+            for (const r of this.rows) {
+                const kel = String(r.kelompok || '').trim();
+                const unit = String(r.unit || '').trim();
+                if (kel) {
+                    kelMap.set(kel, (kelMap.get(kel) || 0) + 1);
+                }
+                if (unit) {
+                    if (!unitMap.has(unit)) {
+                        unitMap.set(unit, { name: unit, kelompok: kel, count: 0 });
+                    }
+                    unitMap.get(unit).count++;
+                }
+            }
+
+            let kelompoks = Array.from(kelMap.entries())
+                .map(([name, count]) => ({ name, count }))
+                .sort((a, b) => a.name.localeCompare(b.name, 'id', { numeric: true }));
+
+            let units = Array.from(unitMap.values())
+                .sort((a, b) => a.name.localeCompare(b.name, 'id', { numeric: true }));
+
+            if (needle) {
+                kelompoks = kelompoks.filter(g => g.name.toLowerCase().includes(needle));
+                units = units.filter(u =>
+                    u.name.toLowerCase().includes(needle) ||
+                    u.kelompok.toLowerCase().includes(needle)
+                );
+            }
+
+            return { kelompoks, units };
+        },
+
+        toggleUnitPicker() {
+            this.unitPicker.open = !this.unitPicker.open;
+            if (this.unitPicker.open) {
+                this.$nextTick(() => {
+                    this.$refs.unitSearchInput?.focus();
+                });
+            }
+        },
+
+        applyUnitFilter(unitName) {
+            this.filters.kelompok = '';
+            this.filters.unit = unitName;
+            this.page = 1;
+            this.unitPicker.open = false;
+            this.unitPicker.search = '';
+        },
+
+        applyAreaFilter(areaName) {
+            this.filters.unit = '';
+            this.filters.kelompok = areaName;
+            this.page = 1;
+            this.unitPicker.open = false;
+            this.unitPicker.search = '';
+        },
+
+        clearUnitFilter() {
+            this.filters.unit = '';
+            this.filters.kelompok = '';
+            this.page = 1;
+            this.unitPicker.open = false;
+            this.unitPicker.search = '';
+        },
+
+        selectFirstUnitMatch() {
+            const g = this.filteredUnitGroups;
+            if (g.units.length > 0) {
+                this.applyUnitFilter(g.units[0].name);
+            } else if (g.kelompoks.length > 0) {
+                this.applyAreaFilter(g.kelompoks[0].name);
             }
         },
 
