@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\DriveIkLibraryService;
 use App\Services\EvidenceUploadService;
 use App\Services\IkDashboardService;
 use App\Services\IkSyncService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
@@ -15,6 +17,7 @@ class DashboardController extends Controller
         private readonly IkDashboardService $dashboard,
         private readonly IkSyncService $sync,
         private readonly EvidenceUploadService $uploader,
+        private readonly DriveIkLibraryService $driveIk,
     ) {}
 
     public function overview(Request $request)
@@ -191,6 +194,77 @@ class DashboardController extends Controller
             }
             fclose($out);
         }, 'spindo-master-ik-'.date('Ymd').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function printIk(Request $request)
+    {
+        $refresh = $request->boolean('refresh');
+        $library = $this->driveIk->listIkFiles($refresh);
+
+        $kelompokSet = [];
+        $unitSet = [];
+        $prefixSet = [];
+        foreach ($library['files'] as $f) {
+            foreach ($f['kelompoks'] as $k) {
+                $kelompokSet[$k] = true;
+            }
+            foreach ($f['units'] as $u) {
+                $unitSet[$u] = true;
+            }
+            if (! empty($f['prefix'])) {
+                $prefixSet[$f['prefix']] = true;
+            }
+        }
+        $kelompokList = array_keys($kelompokSet);
+        $unitList = array_keys($unitSet);
+        sort($unitList, SORT_NATURAL);
+        $prefixList = array_keys($prefixSet);
+        sort($prefixList);
+
+        return view('dashboard.print-ik', [
+            'files' => $library['files'],
+            'error' => $library['error'],
+            'fetchedAt' => $library['fetched_at'],
+            'folderUrl' => $library['folder_url'],
+            'kelompokList' => $kelompokList,
+            'unitList' => $unitList,
+            'prefixList' => $prefixList,
+            'lastSync' => $this->dashboard->getLastSync(),
+        ]);
+    }
+
+    public function printIkFile(Request $request, string $fileId)
+    {
+        $file = $this->driveIk->findAllowedFile($fileId);
+        if (! $file) {
+            abort(404, 'File IK tidak ditemukan di folder Google Drive.');
+        }
+
+        $downloadUrl = "https://drive.usercontent.google.com/download?id={$fileId}&export=download&confirm=t";
+        $resp = Http::timeout(60)
+            ->withHeaders(['User-Agent' => 'SPINDO-IK-Dashboard/1.0'])
+            ->get($downloadUrl);
+
+        if (! $resp->successful()) {
+            abort(502, 'Gagal mengambil file PDF dari Google Drive (HTTP '.$resp->status().').');
+        }
+
+        $body = $resp->body();
+        $isPdf = str_starts_with($body, '%PDF');
+        // Vercel Functions response body cap is 4.5 MB; redirect larger PDFs directly to Drive
+        if (! $isPdf || strlen($body) > 4_200_000) {
+            return redirect()->away($request->boolean('download') ? $downloadUrl : $file['drive_view_url']);
+        }
+
+        $safeName = preg_replace('/[^A-Za-z0-9._()\s-]/', '', $file['file_name']) ?: ($fileId.'.pdf');
+        $disposition = $request->boolean('download') ? 'attachment' : 'inline';
+
+        return response($body, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => $disposition.'; filename="'.$safeName.'"',
+            'Cache-Control' => 'public, max-age=3600',
+            'X-Frame-Options' => 'SAMEORIGIN',
+        ]);
     }
 
     public function draft(Request $request)

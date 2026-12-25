@@ -12,6 +12,8 @@ Route::delete('/temuan/{id}', [DashboardController::class, 'temuanDestroy'])->na
 Route::delete('/temuan/{id}/reset', [DashboardController::class, 'temuanReset'])->name('temuan.reset');
 Route::get('/master', [DashboardController::class, 'master'])->name('master');
 Route::get('/master/export', [DashboardController::class, 'masterExport'])->name('master.export');
+Route::get('/print-ik', [DashboardController::class, 'printIk'])->name('print-ik');
+Route::get('/print-ik/file/{fileId}', [DashboardController::class, 'printIkFile'])->name('print-ik.file');
 Route::get('/draft', [DashboardController::class, 'draft'])->name('draft');
 Route::get('/sync', [DashboardController::class, 'syncIndex'])->name('sync.index');
 Route::post('/sync/run', [DashboardController::class, 'syncRun'])->name('sync.run');

@@ -19,6 +19,7 @@
             ['route' => 'mesin', 'label' => 'Per Mesin'],
             ['route' => 'temuan', 'label' => 'Audit & Temuan'],
             ['route' => 'master', 'label' => 'Master Dokumen'],
+            ['route' => 'print-ik', 'label' => 'Print IK'],
             ['route' => 'draft', 'label' => 'Draft Aktif'],
         ];
         $sheetUrl = config('spindo.spreadsheet_url');
@@ -126,6 +127,9 @@
                     </a>
                     <a href="{{ route('master') }}" title="Master Dokumen IK" class="w-9 h-9 rounded-full flex items-center justify-center transition {{ request()->routeIs('master') ? 'bg-[#111111] dark:bg-[#ED1B24] text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/10' }}">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>
+                    </a>
+                    <a href="{{ route('print-ik') }}" title="Print IK (Google Drive)" class="w-9 h-9 rounded-full flex items-center justify-center transition {{ request()->routeIs('print-ik*') ? 'bg-[#111111] dark:bg-[#ED1B24] text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/10' }}">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                     </a>
                     <a href="{{ route('draft') }}" title="Draft Audit Aktif" class="w-9 h-9 rounded-full flex items-center justify-center transition {{ request()->routeIs('draft') ? 'bg-[#111111] dark:bg-[#ED1B24] text-white' : 'text-neutral-500 hover:bg-neutral-100 dark:hover:bg-white/10' }}">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
