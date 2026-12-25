@@ -1,0 +1,56 @@
+# Stage 1: Build Vite + Tailwind CSS v4 frontend assets
+FROM node:22-alpine AS assets
+WORKDIR /assets
+COPY package.json package-lock.json vite.config.js ./
+RUN npm ci
+COPY resources ./resources
+COPY public ./public
+RUN npm run build
+
+# Stage 2: Official FrankenPHP + PHP 8.4 production container
+FROM dunglas/frankenphp:1-php8.4
+
+RUN install-php-extensions pdo_pgsql pgsql opcache mbstring intl zip bcmath gd \
+    && printf "max_execution_time = 240\nmemory_limit = 512M\nupload_max_filesize = 50M\npost_max_size = 50M\n" > /usr/local/etc/php/conf.d/99-spindo.ini
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /app
+
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --prefer-dist --no-scripts --no-autoloader
+
+COPY app ./app
+COPY bootstrap ./bootstrap
+COPY config ./config
+COPY database ./database
+COPY public ./public
+COPY resources ./resources
+COPY routes ./routes
+COPY storage ./storage
+COPY artisan ./artisan
+COPY Caddyfile /app/Caddyfile
+
+COPY --from=assets /assets/public/build /app/public/build
+
+RUN composer dump-autoload --optimize --no-dev \
+    && mkdir -p /tmp/storage/framework/views /tmp/storage/framework/cache/data /tmp/storage/framework/sessions /tmp/storage/logs /tmp/views \
+    && mkdir -p /app/storage/framework/views /app/storage/framework/cache/data /app/storage/framework/sessions /app/storage/logs /app/bootstrap/cache \
+    && chmod -R 777 /app/storage /app/bootstrap/cache /tmp/storage /tmp/views
+
+ENV APP_ENV=production \
+    APP_DEBUG=false \
+    LOG_CHANNEL=stderr \
+    CACHE_STORE=array \
+    SESSION_DRIVER=cookie \
+    QUEUE_CONNECTION=sync \
+    DB_CONNECTION=pgsql \
+    APP_CONFIG_CACHE=/tmp/config.php \
+    APP_EVENTS_CACHE=/tmp/events.php \
+    APP_PACKAGES_CACHE=/tmp/packages.php \
+    APP_ROUTES_CACHE=/tmp/routes.php \
+    APP_SERVICES_CACHE=/tmp/services.php \
+    VIEW_COMPILED_PATH=/tmp/views
+
+EXPOSE 80
+CMD ["frankenphp", "run", "--config", "/app/Caddyfile"]

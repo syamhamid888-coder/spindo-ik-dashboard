@@ -1,0 +1,13 @@
+<?php
+
+use App\Http\Controllers\DashboardController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', [DashboardController::class, 'overview'])->name('overview');
+Route::get('/mesin', [DashboardController::class, 'mesin'])->name('mesin');
+Route::get('/temuan', [DashboardController::class, 'temuan'])->name('temuan');
+Route::get('/master', [DashboardController::class, 'master'])->name('master');
+Route::get('/master/export', [DashboardController::class, 'masterExport'])->name('master.export');
+Route::get('/draft', [DashboardController::class, 'draft'])->name('draft');
+Route::get('/sync', [DashboardController::class, 'syncIndex'])->name('sync.index');
+Route::post('/sync/run', [DashboardController::class, 'syncRun'])->name('sync.run');

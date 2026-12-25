@@ -1,0 +1,15 @@
+.git
+.github
+.env
+.env.*
+!.env.example
+node_modules
+vendor
+rust-sync
+tests
+storage/*.key
+storage/logs/*
+database/*.sqlite
+public/build
+public/hot
+*.log

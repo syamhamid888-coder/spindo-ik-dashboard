@@ -1,0 +1,154 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+    --font-sans: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+    --color-spindo-red: #ED1B24;
+    --color-spindo-red-dark: #B91C1C;
+    --color-spindo-red-soft: #FEF2F2;
+    --color-spindo-black: #111111;
+    --color-spindo-charcoal: #18181B;
+    --color-spindo-canvas: #F2F3F5;
+}
+
+@layer base {
+    body {
+        font-family: var(--font-sans);
+        background-color: #F2F3F5;
+        color: #111111;
+        -webkit-font-smoothing: antialiased;
+    }
+    .dark body {
+        background-color: #0B0C0E;
+        color: #F4F4F5;
+    }
+}
+
+[x-cloak] {
+    display: none !important;
+}
+
+/* Finexy-inspired diagonal hatched SPINDO red progress bar */
+.spindo-hatched-bar {
+    background-image: repeating-linear-gradient(
+        -55deg,
+        #ED1B24,
+        #ED1B24 6px,
+        #C8141C 6px,
+        #C8141C 11px
+    );
+}
+
+.spindo-hatched-emerald {
+    background-image: repeating-linear-gradient(
+        -55deg,
+        #10B981,
+        #10B981 6px,
+        #059669 6px,
+        #059669 11px
+    );
+}
+
+.spindo-hatched-amber {
+    background-image: repeating-linear-gradient(
+        -55deg,
+        #F59E0B,
+        #F59E0B 6px,
+        #D97706 6px,
+        #D97706 11px
+    );
+}
+
+.spindo-hatched-track {
+    background-image: repeating-linear-gradient(
+        -55deg,
+        rgba(17, 17, 17, 0.055),
+        rgba(17, 17, 17, 0.055) 4px,
+        transparent 4px,
+        transparent 9px
+    );
+}
+
+.dark .spindo-hatched-track {
+    background-image: repeating-linear-gradient(
+        -55deg,
+        rgba(255, 255, 255, 0.08),
+        rgba(255, 255, 255, 0.08) 4px,
+        transparent 4px,
+        transparent 9px
+    );
+}
+
+.spindo-red-gradient {
+    background: linear-gradient(135deg, #F52E37 0%, #ED1B24 48%, #B91C1C 100%);
+}
+
+.spindo-dark-gradient {
+    background: linear-gradient(145deg, #1E1F24 0%, #111111 65%, #09090B 100%);
+}
+
+.bento-card {
+    background-color: #FFFFFF;
+    border-radius: 1.5rem;
+    border: 1px solid rgba(17, 17, 17, 0.055);
+    box-shadow: 0 1px 2px rgba(17, 17, 17, 0.03), 0 8px 24px -12px rgba(17, 17, 17, 0.06);
+}
+
+.dark .bento-card {
+    background-color: #14161A;
+    border: 1px solid rgba(255, 255, 255, 0.065);
+    box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.55);
+}
+
+.spindo-input {
+    border-radius: 9999px;
+    border: 1px solid rgba(17, 17, 17, 0.1);
+    background-color: #F8F9FA;
+    padding: 0.5rem 0.9rem;
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    color: #111111;
+    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+.spindo-input:focus {
+    outline: none;
+    border-color: #ED1B24;
+    background-color: #FFFFFF;
+    box-shadow: 0 0 0 3px rgba(237, 27, 36, 0.14);
+}
+.dark .spindo-input {
+    border-color: rgba(255, 255, 255, 0.12);
+    background-color: rgba(255, 255, 255, 0.05);
+    color: #F4F4F5;
+}
+.dark .spindo-input:focus {
+    background-color: rgba(255, 255, 255, 0.08);
+    border-color: #ED1B24;
+    box-shadow: 0 0 0 3px rgba(237, 27, 36, 0.25);
+}
+
+.spindo-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(17, 17, 17, 0.18) transparent;
+}
+.spindo-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+.spindo-scroll::-webkit-scrollbar-thumb {
+    background-color: rgba(17, 17, 17, 0.18);
+    border-radius: 9999px;
+}
+.dark .spindo-scroll {
+    scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+.dark .spindo-scroll::-webkit-scrollbar-thumb {
+    background-color: rgba(255, 255, 255, 0.2);
+}
+
+@media print {
+    .no-print { display: none !important; }
+    html, body { background: #FFFFFF !important; color: #000000 !important; }
+    .bento-card { box-shadow: none !important; border: 1px solid #D1D5DB !important; }
+}

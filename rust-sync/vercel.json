@@ -1,0 +1,22 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "functions": {
+    "api/sync.rs": {
+      "maxDuration": 300
+    },
+    "api/scheduled-sync.ts": {
+      "experimentalTriggers": [
+        { "type": "schedule/v1beta" }
+      ],
+      "maxDuration": 300
+    }
+  },
+  "schedules": {
+    "sync-sheets-ik": {
+      "schedule": "0 7,11,15,19,23 * * *",
+      "timezone": "Asia/Jakarta",
+      "function": "api/scheduled-sync"
+    }
+  }
+}
