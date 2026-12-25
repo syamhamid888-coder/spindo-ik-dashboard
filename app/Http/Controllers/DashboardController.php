@@ -2,16 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\EvidenceUploadService;
 use App\Services\IkDashboardService;
 use App\Services\IkSyncService;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class DashboardController extends Controller
 {
     public function __construct(
         private readonly IkDashboardService $dashboard,
         private readonly IkSyncService $sync,
+        private readonly EvidenceUploadService $uploader,
     ) {}
 
     public function overview(Request $request)
@@ -51,6 +54,45 @@ class DashboardController extends Controller
         return view('dashboard.temuan', $data);
     }
 
+    public function temuanStore(Request $request)
+    {
+        $validated = $request->validate([
+            'audit_month' => ['required', 'regex:/^\d{4}-\d{2}$/'],
+            'kelompok' => ['required', 'string', 'max:100'],
+            'unit_dashboard' => ['required', 'string', 'max:120'],
+            'mesin' => ['nullable', 'string', 'max:120'],
+            'jenis_dokumen' => ['nullable', 'string', 'max:120'],
+            'no_dokumen' => ['nullable', 'string', 'max:150'],
+            'nama_dokumen' => ['required', 'string', 'max:500'],
+            'rev_dok' => ['nullable', 'string', 'max:40'],
+            'status' => ['required', 'in:V,O,X'],
+            'temuan' => ['nullable', 'string', 'max:2000'],
+            'keterangan' => ['nullable', 'string', 'max:2000'],
+            'lokasi_dokumen' => ['nullable', 'string', 'max:500'],
+            'pic' => ['nullable', 'string', 'max:120'],
+            'auditor' => ['nullable', 'string', 'max:120'],
+            'evidence_url' => ['nullable', 'string', 'max:1000'],
+            'evidence_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,gif,pdf', 'max:4096'],
+        ]);
+
+        if ($request->hasFile('evidence_file')) {
+            try {
+                $uploaded = $this->uploader->upload($request->file('evidence_file'), $validated['unit_dashboard']);
+                $validated['evidence_url'] = $uploaded['url'];
+            } catch (Throwable $e) {
+                return response()->json(['ok' => false, 'message' => 'Upload foto gagal: '.$e->getMessage()], 422);
+            }
+        }
+
+        $record = $this->dashboard->createManualAuditRecord($validated);
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Temuan baru berhasil ditambahkan & tersimpan permanen di Neon.',
+            'record' => $record,
+        ], 201);
+    }
+
     public function temuanUpdate(Request $request, int $id)
     {
         $validated = $request->validate([
@@ -63,7 +105,17 @@ class DashboardController extends Controller
             'auditor' => ['nullable', 'string', 'max:120'],
             'evidence_url' => ['nullable', 'string', 'max:1000'],
             'edited_by' => ['nullable', 'string', 'max:120'],
+            'evidence_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,gif,pdf', 'max:4096'],
         ]);
+
+        if ($request->hasFile('evidence_file')) {
+            try {
+                $uploaded = $this->uploader->upload($request->file('evidence_file'), 'update-'.$id);
+                $validated['evidence_url'] = $uploaded['url'];
+            } catch (Throwable $e) {
+                return response()->json(['ok' => false, 'message' => 'Upload foto gagal: '.$e->getMessage()], 422);
+            }
+        }
 
         $updated = $this->dashboard->updateAuditRecord($id, $validated);
         if (! $updated) {
@@ -83,6 +135,16 @@ class DashboardController extends Controller
         }
 
         return back()->with('success', 'Temuan berhasil diperbarui.');
+    }
+
+    public function temuanDestroy(Request $request, int $id)
+    {
+        $ok = $this->dashboard->deleteManualAuditRecord($id);
+        if (! $ok) {
+            return response()->json(['ok' => false, 'message' => 'Hanya temuan tambahan manual yang dapat dihapus.'], 422);
+        }
+
+        return response()->json(['ok' => true, 'message' => 'Temuan manual berhasil dihapus.']);
     }
 
     public function temuanReset(Request $request, int $id)

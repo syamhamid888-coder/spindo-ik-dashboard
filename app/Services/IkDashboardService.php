@@ -517,6 +517,7 @@ class IkDashboardService
                     'auditor_raw' => $r->auditor,
                     'direvisi' => $r->direvisi,
                     'is_edited' => array_key_exists($recKey, $editedKeys),
+                    'is_manual' => ((int) $r->row_index) < 0,
                     'edited_by' => $editedKeys[$recKey] ?? '',
                     'waktu' => $r->waktu_cek ?: $r->tanggal_audit_raw,
                     'evidence_url' => $r->evidence_url,
@@ -560,7 +561,86 @@ class IkDashboardService
                 'x' => (int) ($counts->x ?? 0),
                 'ev' => (int) ($counts->ev ?? 0),
             ],
+            'formOptions' => $this->getFindingFormOptions($months),
             'lastSync' => $this->getLastSync(),
+        ];
+    }
+
+    public function getFindingFormOptions(array $existingMonths = []): array
+    {
+        // All units across ALL kelompoks
+        $unitRows = Schema::hasTable('ik_kelompok_units')
+            ? DB::table('ik_kelompok_units')
+                ->select('kelompok', 'unit_dashboard', 'mesin_master', DB::raw('MIN(sort_order) as sort_order'))
+                ->groupBy('kelompok', 'unit_dashboard', 'mesin_master')
+                ->orderBy('sort_order')
+                ->get()
+            : collect();
+
+        $allUnitsGrouped = [];
+        $unitLookup = [];
+        foreach ($unitRows as $u) {
+            if (! isset($unitLookup[$u->kelompok.'||'.$u->unit_dashboard])) {
+                $unitLookup[$u->kelompok.'||'.$u->unit_dashboard] = true;
+                $allUnitsGrouped[$u->kelompok][] = [
+                    'kelompok' => $u->kelompok,
+                    'unit' => $u->unit_dashboard,
+                    'mesin' => $u->mesin_master,
+                ];
+            }
+        }
+
+        // All master documents (IK, Daily Check, Lampiran, Form, Prosedur)
+        $masterDocs = Schema::hasTable('ik_master_documents')
+            ? DB::table('ik_master_documents')
+                ->select('id', 'kelompok', 'unit_dashboard', 'mesin', 'jenis_dokumen', 'kategori_utama', 'no_dokumen', 'nama_dokumen', 'rev', 'pic', 'lokasi_dok')
+                ->orderBy('kelompok')
+                ->orderBy('unit_dashboard')
+                ->orderBy('no_dokumen')
+                ->get()
+                ->map(fn ($d) => [
+                    'id' => (int) $d->id,
+                    'kelompok' => $d->kelompok,
+                    'unit' => $d->unit_dashboard,
+                    'jenis' => $d->jenis_dokumen,
+                    'kategori' => $d->kategori_utama,
+                    'no_dok' => $d->no_dokumen,
+                    'nama_dok' => $d->nama_dokumen,
+                    'rev' => $d->rev,
+                    'pic' => $d->pic,
+                    'lokasi' => $d->lokasi_dok,
+                ])
+                ->values()
+                ->toArray()
+            : [];
+
+        // Month choices: existing months + current month + next 3 months
+        $monthSet = $existingMonths;
+        $now = now()->timezone('Asia/Jakarta');
+        for ($i = -2; $i <= 3; $i++) {
+            $monthSet[] = $now->copy()->addMonths($i)->format('Y-m');
+        }
+        $monthOptions = array_values(array_unique(array_filter($monthSet)));
+        rsort($monthOptions);
+
+        // Distinct PIC & Auditor suggestions
+        $picMaster = Schema::hasTable('ik_master_documents')
+            ? DB::table('ik_master_documents')->where('pic', '!=', '')->where('pic', '!=', '-')->distinct()->pluck('pic')->toArray()
+            : [];
+        $picAudit = DB::table('ik_audit_records')->where('pic', '!=', '')->where('pic', '!=', '-')->distinct()->pluck('pic')->toArray();
+        $picList = array_values(array_unique(array_merge($picMaster, $picAudit)));
+        sort($picList);
+
+        $auditorList = DB::table('ik_audit_records')->where('auditor', '!=', '')->where('auditor', '!=', '-')->distinct()->pluck('auditor')->toArray();
+        sort($auditorList);
+
+        return [
+            'allUnitsGrouped' => $allUnitsGrouped,
+            'masterDocs' => $masterDocs,
+            'monthOptions' => $monthOptions,
+            'defaultMonth' => $now->format('Y-m'),
+            'picList' => $picList,
+            'auditorList' => $auditorList,
         ];
     }
 
@@ -661,6 +741,7 @@ class IkDashboardService
             'ik_audit_records' => 'Riwayat Audit',
             'ik_monthly_overrides' => 'Override Bulanan',
             'ik_audit_drafts' => 'Draft Aktif',
+            'ik_manual_audits' => 'Temuan Tambahan Manual',
             'ik_audit_edits' => 'Edit Manual (Override Web)',
             'ik_sync_logs' => 'Log Sinkronisasi',
         ] as $tbl => $label) {
@@ -686,6 +767,167 @@ class IkDashboardService
             'spreadsheetUrl' => config('spindo.spreadsheet_url'),
             'rustSyncUrl' => config('spindo.rust_sync_url'),
         ];
+    }
+
+    public function createManualAuditRecord(array $payload): array
+    {
+        $auditMonth = trim((string) ($payload['audit_month'] ?? now()->timezone('Asia/Jakarta')->format('Y-m')));
+        $kelompok = trim((string) ($payload['kelompok'] ?? 'Tubing Eksisting'));
+        $unit = trim((string) ($payload['unit_dashboard'] ?? ''));
+        $mesin = trim((string) ($payload['mesin'] ?? $unit));
+        if ($unit !== '' && Schema::hasTable('ik_kelompok_units')) {
+            $ku = DB::table('ik_kelompok_units')
+                ->where('unit_dashboard', $unit)
+                ->when($kelompok !== '', fn ($q) => $q->where('kelompok', $kelompok))
+                ->first();
+            if ($ku) {
+                $kelompok = $ku->kelompok;
+                $mesin = $ku->mesin_master;
+            }
+        }
+
+        $jenis = trim((string) ($payload['jenis_dokumen'] ?? 'Instruksi Kerja')) ?: 'Instruksi Kerja';
+        $kategoriUtama = (str_contains(strtolower($jenis), 'daily check') || str_contains(strtolower($jenis), 'check sheet'))
+            ? 'Daily Check'
+            : 'Dokumen Kerja';
+
+        $noDok = trim((string) ($payload['no_dokumen'] ?? ''));
+        $namaDok = trim((string) ($payload['nama_dokumen'] ?? ''));
+        $revDok = trim((string) ($payload['rev_dok'] ?? ''));
+        $pic = trim((string) ($payload['pic'] ?? ''));
+        $lokasi = trim((string) ($payload['lokasi_dokumen'] ?? ''));
+        $status = strtoupper(trim((string) ($payload['status'] ?? 'O')));
+        if (! in_array($status, ['V', 'O', 'X'], true)) {
+            $status = 'O';
+        }
+        $temuan = trim((string) ($payload['temuan'] ?? ''));
+        $keterangan = trim((string) ($payload['keterangan'] ?? ''));
+        $auditor = trim((string) ($payload['auditor'] ?? ''));
+        $evidenceUrl = trim((string) ($payload['evidence_url'] ?? ''));
+        $evidenceFileId = $this->extractDriveFileId($evidenceUrl);
+
+        $nowWib = now()->timezone('Asia/Jakarta');
+        $auditId = 'MAN-'.str_replace('-', '', $auditMonth).'-'.$nowWib->format('dHis').'-'.strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
+        $waktuText = $nowWib->format('d/m/Y H:i:s');
+        $direvisi = 'Input Manual '.$nowWib->format('d/m/Y H:i').($auditor !== '' ? " ({$auditor})" : '');
+        $now = now();
+
+        $auditRecordId = DB::transaction(function () use (
+            $auditId, $waktuText, $auditMonth, $kelompok, $mesin, $unit, $jenis, $kategoriUtama,
+            $noDok, $namaDok, $revDok, $pic, $lokasi, $status, $temuan, $evidenceUrl,
+            $evidenceFileId, $keterangan, $auditor, $direvisi, $now
+        ) {
+            $manualId = DB::table('ik_manual_audits')->insertGetId([
+                'audit_id' => $auditId,
+                'tanggal_audit_raw' => $waktuText,
+                'audit_month' => $auditMonth,
+                'area' => $kelompok,
+                'mesin' => $mesin,
+                'unit_dashboard' => $unit,
+                'kelompok' => $kelompok,
+                'jenis_dokumen' => $jenis,
+                'kategori_utama' => $kategoriUtama,
+                'no_dokumen' => $noDok,
+                'nama_dokumen' => $namaDok,
+                'rev_dok' => $revDok,
+                'tanggal_dok' => '',
+                'pic' => $pic,
+                'lokasi_dokumen' => $lokasi,
+                'status' => $status,
+                'temuan' => $temuan,
+                'evidence_url' => $evidenceUrl,
+                'evidence_file_id' => $evidenceFileId,
+                'keterangan' => $keterangan,
+                'auditor' => $auditor,
+                'direvisi' => $direvisi,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            return DB::table('ik_audit_records')->insertGetId([
+                'row_index' => -((int) $manualId),
+                'audit_id' => $auditId,
+                'tanggal_audit_raw' => $waktuText,
+                'audit_month' => $auditMonth,
+                'area' => $kelompok,
+                'mesin' => $mesin,
+                'unit_dashboard' => $unit,
+                'kelompok' => $kelompok,
+                'jenis_dokumen' => $jenis,
+                'kategori_utama' => $kategoriUtama,
+                'no_dokumen' => $noDok,
+                'nama_dokumen' => $namaDok,
+                'rev_dok' => $revDok,
+                'tanggal_dok' => '',
+                'pic' => $pic,
+                'lokasi_dokumen' => $lokasi,
+                'status' => $status,
+                'temuan' => $temuan,
+                'evidence_url' => $evidenceUrl,
+                'evidence_file_id' => $evidenceFileId,
+                'keterangan' => $keterangan,
+                'auditor' => $auditor,
+                'kode' => '',
+                'direvisi' => $direvisi,
+                'urutan_cek' => '',
+                'waktu_cek' => $waktuText,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        });
+
+        return [
+            'id' => (int) $auditRecordId,
+            'audit_id' => $auditId,
+            'bulan' => $auditMonth,
+            'kelompok' => $kelompok,
+            'unit' => $unit,
+            'mesin' => $mesin,
+            'jenis' => $jenis,
+            'kategori' => $kategoriUtama,
+            'no_dok' => $noDok !== '' ? $noDok : '—',
+            'nama_dok' => $namaDok,
+            'rev' => $revDok !== '' ? $revDok : '-',
+            'rev_raw' => $revDok,
+            'pic' => $pic !== '' ? $pic : '-',
+            'pic_raw' => $pic,
+            'lokasi' => $lokasi !== '' ? $lokasi : '-',
+            'lokasi_raw' => $lokasi,
+            'status' => $status,
+            'status_raw' => $status,
+            'temuan' => $temuan,
+            'keterangan' => $keterangan,
+            'auditor' => $auditor !== '' ? $auditor : '-',
+            'auditor_raw' => $auditor,
+            'direvisi' => $direvisi,
+            'is_edited' => false,
+            'is_manual' => true,
+            'edited_by' => $auditor,
+            'waktu' => $waktuText,
+            'evidence_url' => $evidenceUrl,
+            'evidence_file_id' => $evidenceFileId,
+        ];
+    }
+
+    public function deleteManualAuditRecord(int $id): bool
+    {
+        $rec = DB::table('ik_audit_records')->where('id', $id)->first();
+        if (! $rec || ((int) $rec->row_index) >= 0) {
+            return false;
+        }
+        $manualId = abs((int) $rec->row_index);
+
+        DB::transaction(function () use ($id, $manualId, $rec) {
+            DB::table('ik_audit_records')->where('id', $id)->delete();
+            if (Schema::hasTable('ik_manual_audits')) {
+                DB::table('ik_manual_audits')->where('id', $manualId)->delete();
+            }
+            if (Schema::hasTable('ik_audit_edits')) {
+                DB::table('ik_audit_edits')->where('record_key', $rec->audit_id.'|'.$rec->row_index)->delete();
+            }
+        });
+
+        return true;
     }
 
     public function updateAuditRecord(int $id, array $payload): ?array
@@ -732,7 +974,21 @@ class IkDashboardService
                 'updated_at' => $now,
             ]);
 
-            if (Schema::hasTable('ik_audit_edits')) {
+            if (((int) $rec->row_index) < 0 && Schema::hasTable('ik_manual_audits')) {
+                DB::table('ik_manual_audits')->where('id', abs((int) $rec->row_index))->update([
+                    'status' => $status,
+                    'temuan' => $temuan,
+                    'keterangan' => $keterangan,
+                    'lokasi_dokumen' => $lokasi,
+                    'pic' => $pic,
+                    'rev_dok' => $rev,
+                    'auditor' => $auditor,
+                    'evidence_url' => $evidenceUrl,
+                    'evidence_file_id' => $evidenceFileId,
+                    'direvisi' => $direvisi,
+                    'updated_at' => $now,
+                ]);
+            } elseif (Schema::hasTable('ik_audit_edits')) {
                 DB::table('ik_audit_edits')->updateOrInsert(
                     ['record_key' => $recordKey],
                     [

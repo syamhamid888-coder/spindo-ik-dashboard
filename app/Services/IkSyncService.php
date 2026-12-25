@@ -323,6 +323,43 @@ class IkSyncService
                     DB::table('ik_audit_drafts')->insert($c);
                 }
 
+                // Re-insert manually added web findings
+                if (\Illuminate\Support\Facades\Schema::hasTable('ik_manual_audits')) {
+                    $manuals = DB::table('ik_manual_audits')->get();
+                    foreach ($manuals as $m) {
+                        DB::table('ik_audit_records')->insert([
+                            'row_index' => -((int) $m->id),
+                            'audit_id' => $m->audit_id,
+                            'tanggal_audit_raw' => $m->tanggal_audit_raw,
+                            'audit_month' => $m->audit_month,
+                            'area' => $m->area,
+                            'mesin' => $m->mesin,
+                            'unit_dashboard' => $m->unit_dashboard,
+                            'kelompok' => $m->kelompok,
+                            'jenis_dokumen' => $m->jenis_dokumen,
+                            'kategori_utama' => $m->kategori_utama,
+                            'no_dokumen' => $m->no_dokumen,
+                            'nama_dokumen' => $m->nama_dokumen,
+                            'rev_dok' => $m->rev_dok,
+                            'tanggal_dok' => $m->tanggal_dok,
+                            'pic' => $m->pic,
+                            'lokasi_dokumen' => $m->lokasi_dokumen,
+                            'status' => $m->status,
+                            'temuan' => $m->temuan,
+                            'evidence_url' => $m->evidence_url,
+                            'evidence_file_id' => $m->evidence_file_id,
+                            'keterangan' => $m->keterangan,
+                            'auditor' => $m->auditor,
+                            'kode' => '',
+                            'direvisi' => $m->direvisi,
+                            'urutan_cek' => '',
+                            'waktu_cek' => $m->tanggal_audit_raw,
+                            'created_at' => $m->created_at,
+                            'updated_at' => $m->updated_at,
+                        ]);
+                    }
+                }
+
                 // Re-apply persistent manual web edits
                 if (\Illuminate\Support\Facades\Schema::hasTable('ik_audit_edits')) {
                     $edits = DB::table('ik_audit_edits')->get();

@@ -179,17 +179,20 @@
                 <div class="flex items-center gap-2 shrink-0">
                     <a :href="url" target="_blank" rel="noopener"
                        class="px-3 py-1.5 rounded-full bg-neutral-100 dark:bg-white/10 text-xs font-semibold hover:bg-[#ED1B24] hover:text-white transition">
-                        Buka di Drive ↗
+                        Buka File Asli ↗
                     </a>
                     <button @click="open = false" class="w-8 h-8 rounded-full bg-neutral-100 dark:bg-white/10 flex items-center justify-center hover:bg-neutral-200 dark:hover:bg-white/20 cursor-pointer">✕</button>
                 </div>
             </div>
-            <div class="bg-neutral-950/95 aspect-[16/10] w-full flex items-center justify-center">
+            <div class="bg-neutral-950/95 aspect-[16/10] w-full flex items-center justify-center overflow-hidden">
                 <template x-if="open && fileId">
                     <iframe :src="'https://drive.google.com/file/d/' + fileId + '/preview'"
                             class="w-full h-full border-0" allow="autoplay"></iframe>
                 </template>
-                <template x-if="open && !fileId">
+                <template x-if="open && !fileId && url && /\.(jpe?g|png|webp|gif)(\?|$)/i.test(url)">
+                    <img :src="url" :alt="title" class="max-w-full max-h-full object-contain">
+                </template>
+                <template x-if="open && !fileId && (!url || !/\.(jpe?g|png|webp|gif)(\?|$)/i.test(url))">
                     <div class="p-6 text-center text-neutral-300 text-xs">
                         <p class="mb-3">Pratinjau tidak tersedia langsung. Klik tombol di bawah untuk membuka tautan.</p>
                         <a :href="url" target="_blank" rel="noopener" class="px-4 py-2 rounded-full bg-[#ED1B24] text-white font-semibold">Buka Evidence ↗</a>

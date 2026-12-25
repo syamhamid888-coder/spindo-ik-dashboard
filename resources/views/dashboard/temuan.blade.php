@@ -3,48 +3,58 @@
 @section('title', 'Audit & Temuan Lapangan')
 
 @section('content')
-    <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-5">
-        <div>
-            <span class="text-[11px] font-bold text-[#ED1B24] uppercase tracking-wider">Field Audit Log • Editable</span>
-            <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">Audit &amp; Temuan Lapangan</h1>
-        </div>
-
-        <form method="GET" action="{{ route('temuan') }}" class="flex flex-wrap items-center gap-2">
-            <select name="scope" onchange="this.form.submit()" class="spindo-input font-semibold cursor-pointer">
-                <option value="tubing" @selected($scope === 'tubing')>Tubing Focus (Eksisting + Ekspansi)</option>
-                <option value="all" @selected($scope === 'all')>Semua Kelompok</option>
-                @foreach ($kelompokList as $k)
-                    <option value="{{ $k }}" @selected($scope === $k)>{{ $k }}</option>
-                @endforeach
-            </select>
-            <select name="month" onchange="this.form.submit()" class="spindo-input font-semibold cursor-pointer">
-                <option value="all" @selected($month === 'all')>Semua Bulan</option>
-                @foreach ($months as $m)
-                    <option value="{{ $m }}" @selected($month === $m)>{{ $m }}</option>
-                @endforeach
-            </select>
-            <select name="unit" onchange="this.form.submit()" class="spindo-input font-semibold cursor-pointer">
-                <option value="">Semua Unit</option>
-                @foreach ($units as $u)
-                    <option value="{{ $u }}" @selected($unit === $u)>{{ $u }}</option>
-                @endforeach
-            </select>
-            <select name="status" onchange="this.form.submit()" class="spindo-input font-semibold cursor-pointer">
-                <option value="findings" @selected($status === 'findings')>Temuan (O &amp; X)</option>
-                <option value="O" @selected($status === 'O')>O • Revisi / Catatan</option>
-                <option value="X" @selected($status === 'X')>X • Tidak Ada</option>
-                <option value="V" @selected($status === 'V')>V • Sesuai</option>
-                <option value="all" @selected($status === 'all')>Semua Status</option>
-            </select>
-        </form>
-    </div>
-
     <div x-data="temuanManager({
             rows: @js($rows),
             counts: @js($counts),
+            formOptions: @js($formOptions),
             autoEditId: @js((int) request()->query('edit', 0)),
             csrfToken: @js(csrf_token()),
          })">
+        {{-- Top Header & Filters --}}
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 mb-5">
+            <div>
+                <span class="text-[11px] font-bold text-[#ED1B24] uppercase tracking-wider">Field Audit Log • Input &amp; Edit Manual</span>
+                <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight">Audit &amp; Temuan Lapangan</h1>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <form method="GET" action="{{ route('temuan') }}" class="flex flex-wrap items-center gap-2">
+                    <select name="scope" onchange="this.form.submit()" class="spindo-input font-semibold cursor-pointer">
+                        <option value="tubing" @selected($scope === 'tubing')>Tubing Focus (Eksisting + Ekspansi)</option>
+                        <option value="all" @selected($scope === 'all')>Semua Kelompok</option>
+                        @foreach ($kelompokList as $k)
+                            <option value="{{ $k }}" @selected($scope === $k)>{{ $k }}</option>
+                        @endforeach
+                    </select>
+                    <select name="month" onchange="this.form.submit()" class="spindo-input font-semibold cursor-pointer">
+                        <option value="all" @selected($month === 'all')>Semua Bulan</option>
+                        @foreach ($months as $m)
+                            <option value="{{ $m }}" @selected($month === $m)>{{ $m }}</option>
+                        @endforeach
+                    </select>
+                    <select name="unit" onchange="this.form.submit()" class="spindo-input font-semibold cursor-pointer">
+                        <option value="">Semua Unit</option>
+                        @foreach ($units as $u)
+                            <option value="{{ $u }}" @selected($unit === $u)>{{ $u }}</option>
+                        @endforeach
+                    </select>
+                    <select name="status" onchange="this.form.submit()" class="spindo-input font-semibold cursor-pointer">
+                        <option value="findings" @selected($status === 'findings')>Temuan (O &amp; X)</option>
+                        <option value="O" @selected($status === 'O')>O • Revisi / Catatan</option>
+                        <option value="X" @selected($status === 'X')>X • Tidak Ada</option>
+                        <option value="V" @selected($status === 'V')>V • Sesuai</option>
+                        <option value="all" @selected($status === 'all')>Semua Status</option>
+                    </select>
+                </form>
+
+                <button type="button" @click="openAdd()"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full spindo-red-gradient text-white text-xs font-extrabold shadow-sm hover:opacity-95 transition cursor-pointer">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                    Tambah Temuan
+                </button>
+            </div>
+        </div>
+
         {{-- Live Toast Banner --}}
         <div x-show="toast.show" x-transition x-cloak
              :class="toast.type === 'error'
@@ -70,7 +80,7 @@
                 <p class="text-2xl font-extrabold mt-1" x-text="Number(counts.x).toLocaleString('id-ID')"></p>
             </div>
             <div class="bento-card p-4">
-                <span class="text-[11px] font-bold text-neutral-500">FOTO BUKTI DRIVE</span>
+                <span class="text-[11px] font-bold text-neutral-500">LAMPIRAN FOTO</span>
                 <p class="text-2xl font-extrabold mt-1" x-text="Number(counts.ev).toLocaleString('id-ID')"></p>
             </div>
         </div>
@@ -122,7 +132,9 @@
                                     <div class="flex items-center gap-1.5 flex-wrap">
                                         <span class="font-mono text-[11px] font-bold text-[#ED1B24]" x-text="r.no_dok"></span>
                                         <span class="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-white/10 text-[9px] font-bold" x-text="'Rev ' + r.rev"></span>
-                                        <span x-show="r.is_edited" :title="r.direvisi"
+                                        <span x-show="r.is_manual" :title="r.direvisi"
+                                              class="px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 text-[9px] font-bold">Manual</span>
+                                        <span x-show="r.is_edited && !r.is_manual" :title="r.direvisi"
                                               class="px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-[9px] font-bold">Edited</span>
                                     </div>
                                     <span class="block font-semibold truncate" :title="r.nama_dok" x-text="r.nama_dok"></span>
@@ -136,7 +148,7 @@
                                 <td class="py-3 px-3 max-w-sm">
                                     <p class="text-xs font-medium text-neutral-800 dark:text-neutral-200 whitespace-pre-line" x-text="r.temuan || '—'"></p>
                                     <p class="text-[10px] text-neutral-500 mt-0.5" x-show="r.keterangan" x-text="'Ket: ' + r.keterangan"></p>
-                                    <p class="text-[10px] text-blue-600 dark:text-blue-400 mt-0.5" x-show="r.is_edited && r.direvisi" x-text="r.direvisi"></p>
+                                    <p class="text-[10px] text-blue-600 dark:text-blue-400 mt-0.5" x-show="(r.is_edited || r.is_manual) && r.direvisi" x-text="r.direvisi"></p>
                                 </td>
                                 <td class="py-3 px-3 whitespace-nowrap text-[11px] text-neutral-500">
                                     <div>PIC: <strong class="text-neutral-700 dark:text-neutral-300" x-text="r.pic"></strong></div>
@@ -185,7 +197,230 @@
             </div>
         </div>
 
-        {{-- Edit Temuan Modal --}}
+        {{-- Shared Datalists for PIC & Auditor --}}
+        <datalist id="spindo-pic-list">
+            @foreach ($formOptions['picList'] as $p)
+                <option value="{{ $p }}"></option>
+            @endforeach
+        </datalist>
+        <datalist id="spindo-auditor-list">
+            @foreach ($formOptions['auditorList'] as $a)
+                <option value="{{ $a }}"></option>
+            @endforeach
+        </datalist>
+
+        {{-- ==================== ADD TEMUAN MODAL ==================== --}}
+        <div x-show="addModal.open" x-cloak @keydown.escape.window="closeAdd()"
+             class="no-print fixed inset-0 z-[95] flex items-center justify-center p-3 sm:p-4">
+            <div @click="closeAdd()" class="absolute inset-0 bg-black/55 backdrop-blur-xs"></div>
+            <div @click.stop class="relative w-full max-w-3xl rounded-3xl bg-white dark:bg-[#14161A] border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden max-h-[94vh] flex flex-col">
+                {{-- Header --}}
+                <div class="flex items-start justify-between gap-3 px-6 py-4 border-b border-neutral-100 dark:border-white/10">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-50 dark:bg-red-950/50 text-[#ED1B24] text-[10px] font-extrabold">
+                            + TAMBAH TEMUAN BARU
+                        </span>
+                        <h3 class="text-base font-extrabold mt-1">Input Temuan Audit &amp; Upload Foto Bukti</h3>
+                        <p class="text-[11px] text-neutral-500 mt-0.5">Tersimpan permanen di Neon Postgres + Vercel Blob dan aman dari sinkronisasi Google Sheets.</p>
+                    </div>
+                    <button type="button" @click="closeAdd()" class="w-8 h-8 rounded-full bg-neutral-100 dark:bg-white/10 flex items-center justify-center hover:bg-neutral-200 dark:hover:bg-white/20 shrink-0 cursor-pointer">✕</button>
+                </div>
+
+                {{-- Body Form --}}
+                <form @submit.prevent="saveAdd()" class="p-6 overflow-y-auto spindo-scroll space-y-4">
+                    {{-- Row 1: Bulan + Unit/Area All Mesin --}}
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                            <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-1.5">Bulan Audit *</label>
+                            <select x-model="addForm.audit_month" required class="spindo-input w-full rounded-2xl font-semibold cursor-pointer">
+                                @foreach ($formOptions['monthOptions'] as $mo)
+                                    <option value="{{ $mo }}">{{ $mo }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-1.5">Unit / Area (Semua Mesin) *</label>
+                            <select x-model="addForm.unit_key" @change="onUnitChange()" required class="spindo-input w-full rounded-2xl font-semibold cursor-pointer">
+                                <option value="">— Pilih Mesin / Unit —</option>
+                                @foreach ($formOptions['allUnitsGrouped'] as $kel => $uList)
+                                    <optgroup label="{{ $kel }}">
+                                        @foreach ($uList as $uItem)
+                                            <option value="{{ $uItem['kelompok'] }}||{{ $uItem['unit'] }}||{{ $uItem['mesin'] }}">
+                                                {{ $uItem['unit'] }} ({{ $uItem['kelompok'] }})
+                                            </option>
+                                        @endforeach
+                                    </optgroup>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+
+                    {{-- Row 2: Searchable IK / Master Document Picker --}}
+                    <div class="rounded-2xl bg-[#F8F9FA] dark:bg-white/[0.03] border border-black/8 dark:border-white/10 p-3.5 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="text-[11px] font-extrabold text-neutral-700 dark:text-neutral-200 uppercase">
+                                Pilih Dokumen IK / Check Sheet dari List *
+                            </label>
+                            <div class="flex items-center gap-2 text-[11px]">
+                                <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-neutral-600 dark:text-neutral-300">
+                                    <input type="checkbox" x-model="docPicker.showAll" class="accent-[#ED1B24] rounded">
+                                    <span>Tampilkan Semua IK (<span x-text="formOptions.masterDocs.length"></span>)</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="relative">
+                            <input type="text" x-model="docPicker.search" @focus="docPicker.open = true"
+                                placeholder="Ketik No Dokumen atau Nama IK untuk mencari (mis. 02-15, Welding, Daily Check)..."
+                                class="spindo-input w-full pl-9 rounded-2xl bg-white dark:bg-[#14161A]">
+                            <svg class="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                        </div>
+
+                        {{-- Filtered Master Document List --}}
+                        <div class="max-h-44 overflow-y-auto spindo-scroll rounded-xl border border-black/8 dark:border-white/10 bg-white dark:bg-[#14161A] divide-y divide-neutral-100 dark:divide-white/5">
+                            <template x-for="doc in filteredMasterDocs" :key="doc.id">
+                                <button type="button" @click="selectMasterDoc(doc)"
+                                    :class="addForm.selected_doc_id === doc.id ? 'bg-red-50 dark:bg-red-950/40' : 'hover:bg-neutral-50 dark:hover:bg-white/[0.04]'"
+                                    class="w-full text-left px-3 py-2 transition flex items-start justify-between gap-2 cursor-pointer">
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                            <span class="font-mono text-[11px] font-bold text-[#ED1B24]" x-text="doc.no_dok || '—'"></span>
+                                            <span class="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-white/10 text-[9px] font-bold" x-text="doc.jenis"></span>
+                                            <span class="text-[10px] text-neutral-500" x-text="doc.unit"></span>
+                                        </div>
+                                        <p class="text-xs font-semibold truncate mt-0.5" x-text="doc.nama_dok"></p>
+                                    </div>
+                                    <span class="text-[10px] font-bold text-neutral-400 shrink-0" x-text="'Rev ' + (doc.rev || '-')"></span>
+                                </button>
+                            </template>
+                            <div x-show="filteredMasterDocs.length === 0" class="px-3 py-4 text-center text-xs text-neutral-500">
+                                Tidak ada dokumen cocok. Centang "Tampilkan Semua IK" atau isi manual di bawah.
+                            </div>
+                        </div>
+
+                        {{-- Selected / Editable Document Fields --}}
+                        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-1">
+                            <div class="sm:col-span-4">
+                                <label class="block text-[10px] font-bold text-neutral-500 uppercase mb-1">No Dokumen</label>
+                                <input type="text" x-model="addForm.no_dokumen" placeholder="PRD/PP-SKF/IK/..." class="spindo-input w-full rounded-xl bg-white dark:bg-[#14161A]">
+                            </div>
+                            <div class="sm:col-span-5">
+                                <label class="block text-[10px] font-bold text-neutral-500 uppercase mb-1">Nama Dokumen *</label>
+                                <input type="text" x-model="addForm.nama_dokumen" required placeholder="Nama IK / Dokumen" class="spindo-input w-full rounded-xl bg-white dark:bg-[#14161A]">
+                            </div>
+                            <div class="sm:col-span-3">
+                                <label class="block text-[10px] font-bold text-neutral-500 uppercase mb-1">Jenis &amp; Rev</label>
+                                <div class="flex gap-1.5">
+                                    <select x-model="addForm.jenis_dokumen" class="spindo-input w-full rounded-xl bg-white dark:bg-[#14161A] px-2 text-[11px]">
+                                        <option value="Instruksi Kerja">IK</option>
+                                        <option value="Daily Check Sheet">Daily Check</option>
+                                        <option value="Lampiran">Lampiran</option>
+                                        <option value="Form / Dok lain-lain">Form</option>
+                                        <option value="Prosedur">Prosedur</option>
+                                    </select>
+                                    <input type="text" x-model="addForm.rev_dok" placeholder="Rev" class="spindo-input w-14 rounded-xl bg-white dark:bg-[#14161A] px-2 text-center">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- Row 3: Status Pill Selector --}}
+                    <div>
+                        <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-2">Status Audit *</label>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" @click="addForm.status = 'O'"
+                                :class="addForm.status === 'O' ? 'bg-amber-500 text-white border-amber-500 shadow-sm' : 'bg-[#F8F9FA] dark:bg-white/5 border-black/8 dark:border-white/10 text-neutral-700 dark:text-neutral-300'"
+                                class="py-2.5 px-3 rounded-2xl border text-xs font-extrabold transition cursor-pointer">
+                                O • Temuan / Revisi
+                            </button>
+                            <button type="button" @click="addForm.status = 'X'"
+                                :class="addForm.status === 'X' ? 'bg-[#ED1B24] text-white border-[#ED1B24] shadow-sm' : 'bg-[#F8F9FA] dark:bg-white/5 border-black/8 dark:border-white/10 text-neutral-700 dark:text-neutral-300'"
+                                class="py-2.5 px-3 rounded-2xl border text-xs font-extrabold transition cursor-pointer">
+                                X • Tidak Ada
+                            </button>
+                            <button type="button" @click="addForm.status = 'V'"
+                                :class="addForm.status === 'V' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-[#F8F9FA] dark:bg-white/5 border-black/8 dark:border-white/10 text-neutral-700 dark:text-neutral-300'"
+                                class="py-2.5 px-3 rounded-2xl border text-xs font-extrabold transition cursor-pointer">
+                                V • Sesuai
+                            </button>
+                        </div>
+                    </div>
+
+                    {{-- Row 4: Temuan & Catatan --}}
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div>
+                            <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-1.5">Temuan</label>
+                            <textarea x-model="addForm.temuan" rows="3" placeholder="Jelaskan temuan lapangan (mis. revisi belum update, IK kotor/hilang)..."
+                                class="w-full rounded-2xl border border-black/10 dark:border-white/12 bg-[#F8F9FA] dark:bg-white/5 px-3.5 py-2.5 text-xs focus:outline-none focus:border-[#ED1B24]"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-1.5">Catatan / Keterangan</label>
+                            <textarea x-model="addForm.keterangan" rows="3" placeholder="Tindak lanjut atau catatan tambahan..."
+                                class="w-full rounded-2xl border border-black/10 dark:border-white/12 bg-[#F8F9FA] dark:bg-white/5 px-3.5 py-2.5 text-xs focus:outline-none focus:border-[#ED1B24]"></textarea>
+                        </div>
+                    </div>
+
+                    {{-- Row 5: PIC, Auditor, Lokasi --}}
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-1.5">PIC Dokumen</label>
+                            <input type="text" list="spindo-pic-list" x-model="addForm.pic" placeholder="Nama PIC" class="spindo-input w-full rounded-2xl">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-1.5">Auditor</label>
+                            <input type="text" list="spindo-auditor-list" x-model="addForm.auditor" placeholder="Nama Auditor" class="spindo-input w-full rounded-2xl">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-1.5">Lokasi Dokumen</label>
+                            <input type="text" x-model="addForm.lokasi_dokumen" placeholder="Mis. panel forming / welding" class="spindo-input w-full rounded-2xl">
+                        </div>
+                    </div>
+
+                    {{-- Row 6: Lampiran Foto Upload File --}}
+                    <div class="rounded-2xl border-2 border-dashed border-black/12 dark:border-white/15 bg-[#F8F9FA] dark:bg-white/[0.02] p-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div>
+                                <span class="block text-xs font-extrabold">Lampiran Foto Bukti (Upload File)</span>
+                                <span class="block text-[11px] text-neutral-500 mt-0.5">JPG, PNG, WEBP, atau PDF (otomatis dikompres agar upload cepat ke Vercel Blob).</span>
+                            </div>
+                            <label class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#111111] dark:bg-white dark:text-[#111111] text-white text-xs font-bold hover:opacity-90 transition cursor-pointer shrink-0">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4"/></svg>
+                                Pilih / Ambil Foto
+                                <input type="file" accept="image/*,.pdf" class="hidden" @change="handleFileSelect($event, 'add')">
+                            </label>
+                        </div>
+
+                        <template x-if="addModal.previewUrl">
+                            <div class="mt-3 flex items-center gap-3 p-2.5 rounded-2xl bg-white dark:bg-[#14161A] border border-black/8 dark:border-white/10">
+                                <img :src="addModal.previewUrl" alt="Preview" class="w-16 h-16 rounded-xl object-cover shrink-0">
+                                <div class="min-w-0 flex-1">
+                                    <p class="text-xs font-bold truncate" x-text="addModal.fileName"></p>
+                                    <p class="text-[11px] text-emerald-600 font-semibold" x-text="addModal.fileSizeLabel"></p>
+                                </div>
+                                <button type="button" @click="clearFile('add')" class="px-3 py-1 rounded-full bg-red-50 text-[#ED1B24] text-[11px] font-bold cursor-pointer">Hapus</button>
+                            </div>
+                        </template>
+
+                        <div class="mt-3 pt-2.5 border-t border-black/6 dark:border-white/8">
+                            <input type="url" x-model="addForm.evidence_url" placeholder="Atau tempel link Google Drive (opsional jika tidak upload file)..."
+                                class="spindo-input w-full rounded-xl bg-white dark:bg-[#14161A] text-[11px]">
+                        </div>
+                    </div>
+
+                    <div x-show="addModal.error" x-cloak class="rounded-2xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 px-3.5 py-2.5 text-xs font-semibold text-[#B91C1C] dark:text-red-300" x-text="addModal.error"></div>
+
+                    <div class="pt-3 border-t border-neutral-100 dark:border-white/10 flex items-center justify-end gap-2">
+                        <button type="button" @click="closeAdd()" class="px-4 py-2 rounded-full bg-neutral-100 dark:bg-white/10 text-xs font-bold hover:bg-neutral-200 dark:hover:bg-white/20 transition cursor-pointer">Batal</button>
+                        <button type="submit" :disabled="addModal.saving"
+                            class="px-5 py-2 rounded-full spindo-red-gradient text-white text-xs font-extrabold shadow-sm hover:opacity-95 disabled:opacity-60 transition cursor-pointer">
+                            <span x-text="addModal.saving ? 'Mengupload & Menyimpan...' : 'Simpan Temuan Baru'"></span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        {{-- ==================== EDIT TEMUAN MODAL ==================== --}}
         <div x-show="editModal.open" x-cloak @keydown.escape.window="closeEdit()"
              class="no-print fixed inset-0 z-[95] flex items-center justify-center p-4">
             <div @click="closeEdit()" class="absolute inset-0 bg-black/55 backdrop-blur-xs"></div>
@@ -205,7 +440,6 @@
 
                 {{-- Body Form --}}
                 <form @submit.prevent="saveEdit()" class="p-6 overflow-y-auto spindo-scroll space-y-4">
-                    {{-- Status Pill Selector --}}
                     <div>
                         <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-2">Status Audit</label>
                         <div class="grid grid-cols-3 gap-2">
@@ -227,7 +461,6 @@
                         </div>
                     </div>
 
-                    {{-- Temuan & Keterangan --}}
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <div>
                             <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-1.5">Temuan</label>
@@ -241,7 +474,6 @@
                         </div>
                     </div>
 
-                    {{-- Metadata Grid --}}
                     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                         <div>
                             <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-1.5">Rev Dok</label>
@@ -249,11 +481,11 @@
                         </div>
                         <div>
                             <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-1.5">PIC</label>
-                            <input type="text" x-model="form.pic" placeholder="Nama PIC" class="spindo-input w-full rounded-2xl">
+                            <input type="text" list="spindo-pic-list" x-model="form.pic" placeholder="Nama PIC" class="spindo-input w-full rounded-2xl">
                         </div>
                         <div>
                             <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-1.5">Auditor</label>
-                            <input type="text" x-model="form.auditor" placeholder="Nama Auditor" class="spindo-input w-full rounded-2xl">
+                            <input type="text" list="spindo-auditor-list" x-model="form.auditor" placeholder="Nama Auditor" class="spindo-input w-full rounded-2xl">
                         </div>
                         <div>
                             <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-1.5">Diupdate Oleh</label>
@@ -267,20 +499,39 @@
                             <input type="text" x-model="form.lokasi_dokumen" placeholder="Misal: area forming / panel welding" class="spindo-input w-full rounded-2xl">
                         </div>
                         <div>
-                            <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-1.5">Link Bukti Foto (Google Drive)</label>
-                            <input type="url" x-model="form.evidence_url" placeholder="https://drive.google.com/file/d/..." class="spindo-input w-full rounded-2xl">
+                            <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-1.5">Upload Foto Baru / Link Bukti</label>
+                            <div class="flex items-center gap-2">
+                                <input type="url" x-model="form.evidence_url" placeholder="https://..." class="spindo-input flex-1 rounded-2xl">
+                                <label class="px-3 py-2 rounded-2xl bg-[#111111] dark:bg-white dark:text-[#111111] text-white text-[11px] font-bold cursor-pointer shrink-0">
+                                    Upload
+                                    <input type="file" accept="image/*,.pdf" class="hidden" @change="handleFileSelect($event, 'edit')">
+                                </label>
+                            </div>
                         </div>
                     </div>
 
-                    {{-- Error box --}}
+                    <template x-if="editModal.previewUrl">
+                        <div class="flex items-center gap-3 p-2.5 rounded-2xl bg-[#F8F9FA] dark:bg-white/5 border border-black/8 dark:border-white/10">
+                            <img :src="editModal.previewUrl" alt="Preview" class="w-14 h-14 rounded-xl object-cover shrink-0">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-bold truncate" x-text="editModal.fileName"></p>
+                                <p class="text-[11px] text-emerald-600 font-semibold" x-text="editModal.fileSizeLabel"></p>
+                            </div>
+                            <button type="button" @click="clearFile('edit')" class="px-3 py-1 rounded-full bg-red-50 text-[#ED1B24] text-[11px] font-bold cursor-pointer">Batal Foto</button>
+                        </div>
+                    </template>
+
                     <div x-show="editModal.error" x-cloak class="rounded-2xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900 px-3.5 py-2.5 text-xs font-semibold text-[#B91C1C] dark:text-red-300" x-text="editModal.error"></div>
 
-                    {{-- Footer Actions --}}
                     <div class="pt-3 border-t border-neutral-100 dark:border-white/10 flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                            <button type="button" x-show="editModal.is_edited" @click="resetEdit()" :disabled="editModal.saving"
+                        <div class="flex items-center gap-2">
+                            <button type="button" x-show="editModal.is_edited && !editModal.is_manual" @click="resetEdit()" :disabled="editModal.saving"
                                 class="px-3.5 py-2 rounded-full bg-neutral-100 dark:bg-white/10 hover:bg-red-100 dark:hover:bg-red-950/50 text-neutral-600 dark:text-neutral-300 hover:text-[#ED1B24] text-xs font-bold transition cursor-pointer">
                                 Reset ke Data Sheet
+                            </button>
+                            <button type="button" x-show="editModal.is_manual" @click="deleteManual()" :disabled="editModal.saving"
+                                class="px-3.5 py-2 rounded-full bg-red-50 dark:bg-red-950/50 hover:bg-[#ED1B24] text-[#ED1B24] hover:text-white text-xs font-bold transition cursor-pointer">
+                                Hapus Temuan Manual
                             </button>
                         </div>
                         <div class="flex items-center gap-2">
@@ -302,7 +553,46 @@
 
 @push('scripts')
 <script>
-window.temuanManager = function ({ rows, counts, autoEditId, csrfToken }) {
+// Client-side image compression so smartphone photos stay fast and well under 4.5 MB limit
+async function compressImageIfNeeded(file) {
+    if (!file || !file.type.startsWith('image/') || file.type === 'image/gif') {
+        return file;
+    }
+    if (file.size <= 450 * 1024) {
+        return file;
+    }
+    return new Promise((resolve) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+            URL.revokeObjectURL(url);
+            const maxDim = 1600;
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+                const ratio = Math.min(maxDim / width, maxDim / height);
+                width = Math.round(width * ratio);
+                height = Math.round(height * ratio);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            canvas.toBlob((blob) => {
+                if (!blob) return resolve(file);
+                const name = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+                resolve(new File([blob], name, { type: 'image/jpeg' }));
+            }, 'image/jpeg', 0.82);
+        };
+        img.onerror = () => {
+            URL.revokeObjectURL(url);
+            resolve(file);
+        };
+        img.src = url;
+    });
+}
+
+window.temuanManager = function ({ rows, counts, formOptions, autoEditId, csrfToken }) {
     const base = window.spindoTable({
         rows,
         searchKeys: ['audit_id','unit','kelompok','no_dok','nama_dok','pic','temuan','keterangan','auditor','lokasi'],
@@ -311,8 +601,41 @@ window.temuanManager = function ({ rows, counts, autoEditId, csrfToken }) {
 
     return Object.defineProperties(base, Object.getOwnPropertyDescriptors({
         counts: { ...counts },
+        formOptions,
         csrfToken,
         toast: { show: false, type: 'success', message: '' },
+
+        docPicker: { search: '', showAll: false, open: true },
+
+        addModal: {
+            open: false,
+            saving: false,
+            error: '',
+            file: null,
+            previewUrl: '',
+            fileName: '',
+            fileSizeLabel: '',
+        },
+        addForm: {
+            audit_month: formOptions.defaultMonth || '2026-12',
+            unit_key: '',
+            kelompok: '',
+            unit_dashboard: '',
+            mesin: '',
+            selected_doc_id: null,
+            jenis_dokumen: 'Instruksi Kerja',
+            no_dokumen: '',
+            nama_dokumen: '',
+            rev_dok: '',
+            status: 'O',
+            temuan: '',
+            keterangan: '',
+            pic: '',
+            auditor: localStorage.getItem('spindo-ik-editor') || '',
+            lokasi_dokumen: '',
+            evidence_url: '',
+        },
+
         editModal: {
             open: false,
             saving: false,
@@ -322,8 +645,13 @@ window.temuanManager = function ({ rows, counts, autoEditId, csrfToken }) {
             no_dok: '',
             nama_dok: '',
             is_edited: false,
+            is_manual: false,
             prevStatus: '',
             prevHasEv: false,
+            file: null,
+            previewUrl: '',
+            fileName: '',
+            fileSizeLabel: '',
         },
         form: {
             status: 'O',
@@ -347,12 +675,171 @@ window.temuanManager = function ({ rows, counts, autoEditId, csrfToken }) {
             }
         },
 
+        get filteredMasterDocs() {
+            const needle = (this.docPicker.search || '').trim().toLowerCase();
+            const selUnit = (this.addForm.unit_dashboard || '').toLowerCase();
+            let list = this.formOptions.masterDocs || [];
+
+            if (!this.docPicker.showAll && selUnit) {
+                const unitMatches = list.filter(d => String(d.unit || '').toLowerCase() === selUnit);
+                if (unitMatches.length > 0) {
+                    list = unitMatches;
+                }
+            }
+
+            if (needle) {
+                list = list.filter(d =>
+                    String(d.no_dok || '').toLowerCase().includes(needle) ||
+                    String(d.nama_dok || '').toLowerCase().includes(needle) ||
+                    String(d.jenis || '').toLowerCase().includes(needle) ||
+                    String(d.unit || '').toLowerCase().includes(needle)
+                );
+            }
+            return list.slice(0, 80);
+        },
+
         showToast(message, type = 'success') {
             this.toast = { show: true, type, message };
-            setTimeout(() => { this.toast.show = false; }, 5000);
+            setTimeout(() => { this.toast.show = false; }, 5500);
+        },
+
+        openAdd() {
+            this.clearFile('add');
+            this.docPicker.search = '';
+            this.docPicker.showAll = false;
+            this.addModal.error = '';
+            this.addModal.saving = false;
+            this.addForm = {
+                audit_month: this.formOptions.defaultMonth || '2026-12',
+                unit_key: '',
+                kelompok: '',
+                unit_dashboard: '',
+                mesin: '',
+                selected_doc_id: null,
+                jenis_dokumen: 'Instruksi Kerja',
+                no_dokumen: '',
+                nama_dokumen: '',
+                rev_dok: '',
+                status: 'O',
+                temuan: '',
+                keterangan: '',
+                pic: '',
+                auditor: localStorage.getItem('spindo-ik-editor') || '',
+                lokasi_dokumen: '',
+                evidence_url: '',
+            };
+            this.addModal.open = true;
+        },
+
+        closeAdd() {
+            if (!this.addModal.saving) {
+                this.addModal.open = false;
+            }
+        },
+
+        onUnitChange() {
+            const parts = (this.addForm.unit_key || '').split('||');
+            this.addForm.kelompok = parts[0] || '';
+            this.addForm.unit_dashboard = parts[1] || '';
+            this.addForm.mesin = parts[2] || parts[1] || '';
+        },
+
+        selectMasterDoc(doc) {
+            this.addForm.selected_doc_id = doc.id;
+            this.addForm.no_dokumen = doc.no_dok || '';
+            this.addForm.nama_dokumen = doc.nama_dok || '';
+            this.addForm.jenis_dokumen = doc.jenis || 'Instruksi Kerja';
+            this.addForm.rev_dok = doc.rev || '';
+            if (doc.pic && doc.pic !== '-') this.addForm.pic = doc.pic;
+            if (doc.lokasi && doc.lokasi !== '-') this.addForm.lokasi_dokumen = doc.lokasi;
+            // If user hasn't picked unit yet, auto-pick the document's unit
+            if (!this.addForm.unit_dashboard && doc.unit && doc.kelompok) {
+                const groups = this.formOptions.allUnitsGrouped || {};
+                const match = (groups[doc.kelompok] || []).find(u => u.unit === doc.unit);
+                if (match) {
+                    this.addForm.unit_key = `${match.kelompok}||${match.unit}||${match.mesin}`;
+                    this.onUnitChange();
+                }
+            }
+        },
+
+        async handleFileSelect(event, target) {
+            const raw = event.target.files?.[0];
+            if (!raw) return;
+            const processed = await compressImageIfNeeded(raw);
+            const modal = target === 'add' ? this.addModal : this.editModal;
+            if (modal.previewUrl) URL.revokeObjectURL(modal.previewUrl);
+            modal.file = processed;
+            modal.fileName = processed.name;
+            modal.fileSizeLabel = (processed.size / 1024).toFixed(0) + ' KB • Siap diupload';
+            modal.previewUrl = processed.type.startsWith('image/') ? URL.createObjectURL(processed) : '';
+            event.target.value = '';
+        },
+
+        clearFile(target) {
+            const modal = target === 'add' ? this.addModal : this.editModal;
+            if (modal.previewUrl) URL.revokeObjectURL(modal.previewUrl);
+            modal.file = null;
+            modal.previewUrl = '';
+            modal.fileName = '';
+            modal.fileSizeLabel = '';
+        },
+
+        async saveAdd() {
+            if (!this.addForm.unit_dashboard) {
+                this.addModal.error = 'Silakan pilih Unit / Mesin terlebih dahulu.';
+                return;
+            }
+            if (!this.addForm.nama_dokumen.trim()) {
+                this.addModal.error = 'Silakan pilih atau isi Nama Dokumen IK.';
+                return;
+            }
+            this.addModal.saving = true;
+            this.addModal.error = '';
+            if (this.addForm.auditor.trim()) {
+                localStorage.setItem('spindo-ik-editor', this.addForm.auditor.trim());
+            }
+
+            try {
+                const fd = new FormData();
+                Object.entries(this.addForm).forEach(([k, v]) => {
+                    if (k !== 'unit_key' && k !== 'selected_doc_id' && v !== null && v !== undefined) {
+                        fd.append(k, String(v));
+                    }
+                });
+                if (this.addModal.file) {
+                    fd.append('evidence_file', this.addModal.file, this.addModal.file.name);
+                }
+
+                const resp = await fetch('/temuan', {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-CSRF-TOKEN': this.csrfToken,
+                    },
+                    body: fd,
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.ok) {
+                    this.addModal.error = data.message || 'Gagal menyimpan temuan baru.';
+                    return;
+                }
+
+                this.rows.unshift(data.record);
+                this.page = 1;
+                this.adjustCounts('', data.record.status_raw, false, Boolean(data.record.evidence_url));
+                this.clearFile('add');
+                this.addModal.open = false;
+                this.showToast(data.message || 'Temuan baru berhasil ditambahkan.', 'success');
+            } catch (err) {
+                this.addModal.error = 'Koneksi gagal: ' + err.message;
+            } finally {
+                this.addModal.saving = false;
+            }
         },
 
         openEdit(row) {
+            this.clearFile('edit');
             this.editModal = {
                 open: true,
                 saving: false,
@@ -362,8 +849,13 @@ window.temuanManager = function ({ rows, counts, autoEditId, csrfToken }) {
                 no_dok: row.no_dok,
                 nama_dok: row.nama_dok,
                 is_edited: Boolean(row.is_edited),
+                is_manual: Boolean(row.is_manual),
                 prevStatus: row.status_raw || (row.status !== '-' ? row.status : ''),
                 prevHasEv: Boolean(row.evidence_url),
+                file: null,
+                previewUrl: '',
+                fileName: '',
+                fileSizeLabel: '',
             };
             this.form = {
                 status: ['V', 'O', 'X'].includes(row.status) ? row.status : 'O',
@@ -411,14 +903,21 @@ window.temuanManager = function ({ rows, counts, autoEditId, csrfToken }) {
             }
 
             try {
+                const fd = new FormData();
+                Object.entries(this.form).forEach(([k, v]) => {
+                    fd.append(k, v != null ? String(v) : '');
+                });
+                if (this.editModal.file) {
+                    fd.append('evidence_file', this.editModal.file, this.editModal.file.name);
+                }
+
                 const resp = await fetch(`/temuan/${this.editModal.id}`, {
-                    method: 'PUT',
+                    method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json',
                         'Accept': 'application/json',
                         'X-CSRF-TOKEN': this.csrfToken,
                     },
-                    body: JSON.stringify(this.form),
+                    body: fd,
                 });
                 const data = await resp.json();
                 if (!resp.ok || !data.ok) {
@@ -438,6 +937,7 @@ window.temuanManager = function ({ rows, counts, autoEditId, csrfToken }) {
                     );
                 }
 
+                this.clearFile('edit');
                 this.editModal.open = false;
                 this.showToast(data.message || 'Temuan berhasil diperbarui.', 'success');
             } catch (err) {
@@ -453,10 +953,7 @@ window.temuanManager = function ({ rows, counts, autoEditId, csrfToken }) {
             try {
                 const resp = await fetch(`/temuan/${this.editModal.id}/reset`, {
                     method: 'DELETE',
-                    headers: {
-                        'Accept': 'application/json',
-                        'X-CSRF-TOKEN': this.csrfToken,
-                    },
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrfToken },
                 });
                 const data = await resp.json();
                 if (!resp.ok || !data.ok) {
@@ -464,6 +961,33 @@ window.temuanManager = function ({ rows, counts, autoEditId, csrfToken }) {
                     return;
                 }
                 window.location.reload();
+            } catch (err) {
+                this.editModal.error = 'Koneksi gagal: ' + err.message;
+            } finally {
+                this.editModal.saving = false;
+            }
+        },
+
+        async deleteManual() {
+            this.editModal.saving = true;
+            this.editModal.error = '';
+            try {
+                const resp = await fetch(`/temuan/${this.editModal.id}`, {
+                    method: 'DELETE',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': this.csrfToken },
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.ok) {
+                    this.editModal.error = data.message || 'Gagal menghapus temuan.';
+                    return;
+                }
+                const idx = this.rows.findIndex(r => Number(r.id) === Number(this.editModal.id));
+                if (idx !== -1) {
+                    this.rows.splice(idx, 1);
+                    this.adjustCounts(this.editModal.prevStatus, '', this.editModal.prevHasEv, false);
+                }
+                this.editModal.open = false;
+                this.showToast(data.message || 'Temuan manual dihapus.', 'success');
             } catch (err) {
                 this.editModal.error = 'Koneksi gagal: ' + err.message;
             } finally {

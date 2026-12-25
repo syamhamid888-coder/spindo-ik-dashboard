@@ -173,6 +173,34 @@ pub async fn ensure_schema(client: &Client) -> Result<()> {
             );
             CREATE INDEX IF NOT EXISTS idx_ik_audit_edits_lookup ON ik_audit_edits (audit_id, row_index);
 
+            CREATE TABLE IF NOT EXISTS ik_manual_audits (
+                id BIGSERIAL PRIMARY KEY,
+                audit_id VARCHAR(120) UNIQUE NOT NULL,
+                tanggal_audit_raw VARCHAR(80) NOT NULL DEFAULT '',
+                audit_month VARCHAR(10) NOT NULL DEFAULT '',
+                area VARCHAR(100) NOT NULL DEFAULT '',
+                mesin VARCHAR(120) NOT NULL DEFAULT '',
+                unit_dashboard VARCHAR(120) NOT NULL DEFAULT '',
+                kelompok VARCHAR(100) NOT NULL DEFAULT '',
+                jenis_dokumen VARCHAR(120) NOT NULL DEFAULT 'Instruksi Kerja',
+                kategori_utama VARCHAR(60) NOT NULL DEFAULT 'Dokumen Kerja',
+                no_dokumen VARCHAR(150) NOT NULL DEFAULT '',
+                nama_dokumen TEXT NOT NULL DEFAULT '',
+                rev_dok VARCHAR(40) NOT NULL DEFAULT '',
+                tanggal_dok VARCHAR(60) NOT NULL DEFAULT '',
+                pic VARCHAR(120) NOT NULL DEFAULT '',
+                lokasi_dokumen TEXT NOT NULL DEFAULT '',
+                status VARCHAR(10) NOT NULL DEFAULT 'O',
+                temuan TEXT NOT NULL DEFAULT '',
+                evidence_url TEXT NOT NULL DEFAULT '',
+                evidence_file_id VARCHAR(120) NOT NULL DEFAULT '',
+                keterangan TEXT NOT NULL DEFAULT '',
+                auditor VARCHAR(120) NOT NULL DEFAULT '',
+                direvisi VARCHAR(120) NOT NULL DEFAULT '',
+                created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+            );
+
             CREATE TABLE IF NOT EXISTS ik_sync_logs (
                 id BIGSERIAL PRIMARY KEY,
                 spreadsheet_id VARCHAR(120) NOT NULL DEFAULT '',
@@ -263,6 +291,25 @@ pub async fn persist_workbook(client: &mut Client, wb: &ParsedWorkbook) -> Resul
     insert_audit_batch(&tx, &wb.audit_records).await?;
     insert_override_batch(&tx, &wb.monthly_overrides).await?;
     insert_draft_batch(&tx, &wb.audit_drafts).await?;
+
+    // Re-insert manually added web findings so Google Sheets sync never removes them
+    tx.execute(
+        r#"
+        INSERT INTO ik_audit_records
+            (row_index, audit_id, tanggal_audit_raw, audit_month, area, mesin, unit_dashboard,
+             kelompok, jenis_dokumen, kategori_utama, no_dokumen, nama_dokumen, rev_dok,
+             tanggal_dok, pic, lokasi_dokumen, status, temuan, evidence_url, evidence_file_id,
+             keterangan, auditor, kode, direvisi, urutan_cek, waktu_cek, created_at, updated_at)
+        SELECT
+            -m.id::integer, m.audit_id, m.tanggal_audit_raw, m.audit_month, m.area, m.mesin, m.unit_dashboard,
+            m.kelompok, m.jenis_dokumen, m.kategori_utama, m.no_dokumen, m.nama_dokumen, m.rev_dok,
+            m.tanggal_dok, m.pic, m.lokasi_dokumen, m.status, m.temuan, m.evidence_url, m.evidence_file_id,
+            m.keterangan, m.auditor, '', m.direvisi, '', m.tanggal_audit_raw, m.created_at, m.updated_at
+        FROM ik_manual_audits AS m
+        "#,
+        &[],
+    )
+    .await?;
 
     // Re-apply persistent manual web edits so Google Sheets sync never overwrites them
     tx.execute(
