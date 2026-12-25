@@ -275,14 +275,15 @@ class IkDashboardService
     private function pickDefaultMonth(array $months, string $scope): string
     {
         $targetKelompoks = $this->resolveScopeKelompoks($scope);
-        // Prefer latest month that has substantial audit activity (>= 50 audited rows in scope)
+        // Prefer latest month with broad unit coverage (>= 4 distinct units audited or >= 200 rows)
         foreach ($months as $m) {
-            $cnt = DB::table('ik_audit_records')
+            $stats = DB::table('ik_audit_records')
                 ->where('audit_month', $m)
                 ->whereIn('kelompok', $targetKelompoks)
                 ->whereIn('status', ['V', 'O', 'X'])
-                ->count();
-            if ($cnt >= 50) {
+                ->selectRaw('COUNT(*) as cnt, COUNT(DISTINCT unit_dashboard) as unit_cnt')
+                ->first();
+            if ((int) ($stats->unit_cnt ?? 0) >= 4 || (int) ($stats->cnt ?? 0) >= 200) {
                 return $m;
             }
         }
