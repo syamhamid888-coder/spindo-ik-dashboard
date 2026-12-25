@@ -480,32 +480,49 @@ class IkDashboardService
             $q->where('kategori_utama', $kategori);
         }
 
+        $editedKeys = Schema::hasTable('ik_audit_edits')
+            ? DB::table('ik_audit_edits')->pluck('edited_by', 'record_key')->toArray()
+            : [];
+
         $rows = $q->orderByDesc('audit_month')
             ->orderByDesc('id')
             ->limit(2500)
             ->get()
-            ->map(fn ($r) => [
-                'id' => $r->id,
-                'audit_id' => $r->audit_id,
-                'bulan' => $r->audit_month,
-                'kelompok' => $r->kelompok,
-                'unit' => $r->unit_dashboard,
-                'mesin' => $r->mesin,
-                'jenis' => $r->jenis_dokumen,
-                'kategori' => $r->kategori_utama,
-                'no_dok' => $r->no_dokumen ?: '—',
-                'nama_dok' => $r->nama_dokumen,
-                'rev' => $r->rev_dok ?: '-',
-                'pic' => $r->pic ?: '-',
-                'lokasi' => $r->lokasi_dokumen ?: '-',
-                'status' => $r->status ?: '-',
-                'temuan' => $r->temuan,
-                'keterangan' => $r->keterangan,
-                'auditor' => $r->auditor ?: '-',
-                'waktu' => $r->waktu_cek ?: $r->tanggal_audit_raw,
-                'evidence_url' => $r->evidence_url,
-                'evidence_file_id' => $r->evidence_file_id,
-            ])
+            ->map(function ($r) use ($editedKeys) {
+                $recKey = $r->audit_id.'|'.$r->row_index;
+
+                return [
+                    'id' => $r->id,
+                    'row_index' => (int) $r->row_index,
+                    'audit_id' => $r->audit_id,
+                    'bulan' => $r->audit_month,
+                    'kelompok' => $r->kelompok,
+                    'unit' => $r->unit_dashboard,
+                    'mesin' => $r->mesin,
+                    'jenis' => $r->jenis_dokumen,
+                    'kategori' => $r->kategori_utama,
+                    'no_dok' => $r->no_dokumen ?: '—',
+                    'nama_dok' => $r->nama_dokumen,
+                    'rev' => $r->rev_dok !== '' ? $r->rev_dok : '-',
+                    'rev_raw' => $r->rev_dok,
+                    'pic' => $r->pic !== '' ? $r->pic : '-',
+                    'pic_raw' => $r->pic,
+                    'lokasi' => $r->lokasi_dokumen !== '' ? $r->lokasi_dokumen : '-',
+                    'lokasi_raw' => $r->lokasi_dokumen,
+                    'status' => $r->status ?: '-',
+                    'status_raw' => $r->status,
+                    'temuan' => $r->temuan,
+                    'keterangan' => $r->keterangan,
+                    'auditor' => $r->auditor !== '' ? $r->auditor : '-',
+                    'auditor_raw' => $r->auditor,
+                    'direvisi' => $r->direvisi,
+                    'is_edited' => array_key_exists($recKey, $editedKeys),
+                    'edited_by' => $editedKeys[$recKey] ?? '',
+                    'waktu' => $r->waktu_cek ?: $r->tanggal_audit_raw,
+                    'evidence_url' => $r->evidence_url,
+                    'evidence_file_id' => $r->evidence_file_id,
+                ];
+            })
             ->values()
             ->toArray();
 
@@ -644,6 +661,7 @@ class IkDashboardService
             'ik_audit_records' => 'Riwayat Audit',
             'ik_monthly_overrides' => 'Override Bulanan',
             'ik_audit_drafts' => 'Draft Aktif',
+            'ik_audit_edits' => 'Edit Manual (Override Web)',
             'ik_sync_logs' => 'Log Sinkronisasi',
         ] as $tbl => $label) {
             $tableCounts[] = [
@@ -668,6 +686,122 @@ class IkDashboardService
             'spreadsheetUrl' => config('spindo.spreadsheet_url'),
             'rustSyncUrl' => config('spindo.rust_sync_url'),
         ];
+    }
+
+    public function updateAuditRecord(int $id, array $payload): ?array
+    {
+        $rec = DB::table('ik_audit_records')->where('id', $id)->first();
+        if (! $rec) {
+            return null;
+        }
+
+        $status = strtoupper(trim((string) ($payload['status'] ?? $rec->status)));
+        if (! in_array($status, ['V', 'O', 'X', ''], true)) {
+            $status = $rec->status;
+        }
+
+        $temuan = trim((string) ($payload['temuan'] ?? ''));
+        $keterangan = trim((string) ($payload['keterangan'] ?? ''));
+        $lokasi = trim((string) ($payload['lokasi_dokumen'] ?? ''));
+        $pic = trim((string) ($payload['pic'] ?? ''));
+        $rev = trim((string) ($payload['rev_dok'] ?? ''));
+        $auditor = trim((string) ($payload['auditor'] ?? ''));
+        $evidenceUrl = trim((string) ($payload['evidence_url'] ?? ''));
+        $evidenceFileId = $this->extractDriveFileId($evidenceUrl);
+        $editedBy = trim((string) ($payload['edited_by'] ?? ''));
+        $direvisi = 'Edit Web '.now()->timezone('Asia/Jakarta')->format('d/m/Y H:i')
+            .($editedBy !== '' ? " ({$editedBy})" : '');
+        $recordKey = $rec->audit_id.'|'.$rec->row_index;
+        $now = now();
+
+        DB::transaction(function () use (
+            $id, $rec, $recordKey, $status, $temuan, $keterangan, $lokasi, $pic, $rev,
+            $auditor, $evidenceUrl, $evidenceFileId, $direvisi, $editedBy, $now
+        ) {
+            DB::table('ik_audit_records')->where('id', $id)->update([
+                'status' => $status,
+                'temuan' => $temuan,
+                'keterangan' => $keterangan,
+                'lokasi_dokumen' => $lokasi,
+                'pic' => $pic,
+                'rev_dok' => $rev,
+                'auditor' => $auditor,
+                'evidence_url' => $evidenceUrl,
+                'evidence_file_id' => $evidenceFileId,
+                'direvisi' => $direvisi,
+                'updated_at' => $now,
+            ]);
+
+            if (Schema::hasTable('ik_audit_edits')) {
+                DB::table('ik_audit_edits')->updateOrInsert(
+                    ['record_key' => $recordKey],
+                    [
+                        'audit_id' => $rec->audit_id,
+                        'row_index' => (int) $rec->row_index,
+                        'status' => $status,
+                        'temuan' => $temuan,
+                        'keterangan' => $keterangan,
+                        'lokasi_dokumen' => $lokasi,
+                        'pic' => $pic,
+                        'rev_dok' => $rev,
+                        'auditor' => $auditor,
+                        'evidence_url' => $evidenceUrl,
+                        'evidence_file_id' => $evidenceFileId,
+                        'direvisi' => $direvisi,
+                        'edited_by' => $editedBy,
+                        'updated_at' => $now,
+                        'created_at' => $now,
+                    ]
+                );
+            }
+        });
+
+        return [
+            'id' => $id,
+            'status' => $status ?: '-',
+            'status_raw' => $status,
+            'temuan' => $temuan,
+            'keterangan' => $keterangan,
+            'lokasi' => $lokasi !== '' ? $lokasi : '-',
+            'lokasi_raw' => $lokasi,
+            'pic' => $pic !== '' ? $pic : '-',
+            'pic_raw' => $pic,
+            'rev' => $rev !== '' ? $rev : '-',
+            'rev_raw' => $rev,
+            'auditor' => $auditor !== '' ? $auditor : '-',
+            'auditor_raw' => $auditor,
+            'evidence_url' => $evidenceUrl,
+            'evidence_file_id' => $evidenceFileId,
+            'direvisi' => $direvisi,
+            'edited_by' => $editedBy,
+            'is_edited' => true,
+        ];
+    }
+
+    public function resetAuditRecordEdit(int $id): bool
+    {
+        $rec = DB::table('ik_audit_records')->where('id', $id)->first();
+        if (! $rec || ! Schema::hasTable('ik_audit_edits')) {
+            return false;
+        }
+        $recordKey = $rec->audit_id.'|'.$rec->row_index;
+
+        return DB::table('ik_audit_edits')->where('record_key', $recordKey)->delete() > 0;
+    }
+
+    private function extractDriveFileId(string $url): string
+    {
+        if ($url === '') {
+            return '';
+        }
+        if (preg_match('#/d/([a-zA-Z0-9_-]{10,})#', $url, $m)) {
+            return $m[1];
+        }
+        if (preg_match('/[?&]id=([a-zA-Z0-9_-]{10,})/', $url, $m)) {
+            return $m[1];
+        }
+
+        return '';
     }
 
     private function getDatabaseSizeMb(): float

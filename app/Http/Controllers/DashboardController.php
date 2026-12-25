@@ -51,6 +51,55 @@ class DashboardController extends Controller
         return view('dashboard.temuan', $data);
     }
 
+    public function temuanUpdate(Request $request, int $id)
+    {
+        $validated = $request->validate([
+            'status' => ['required', 'in:V,O,X'],
+            'temuan' => ['nullable', 'string', 'max:2000'],
+            'keterangan' => ['nullable', 'string', 'max:2000'],
+            'lokasi_dokumen' => ['nullable', 'string', 'max:500'],
+            'pic' => ['nullable', 'string', 'max:120'],
+            'rev_dok' => ['nullable', 'string', 'max:40'],
+            'auditor' => ['nullable', 'string', 'max:120'],
+            'evidence_url' => ['nullable', 'string', 'max:1000'],
+            'edited_by' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $updated = $this->dashboard->updateAuditRecord($id, $validated);
+        if (! $updated) {
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => 'Data temuan tidak ditemukan.'], 404);
+            }
+
+            return back()->with('error', 'Data temuan tidak ditemukan.');
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => 'Temuan berhasil diperbarui & tersimpan permanen (aman dari sinkronisasi Google Sheets).',
+                'record' => $updated,
+            ]);
+        }
+
+        return back()->with('success', 'Temuan berhasil diperbarui.');
+    }
+
+    public function temuanReset(Request $request, int $id)
+    {
+        $this->dashboard->resetAuditRecordEdit($id);
+        $this->sync->triggerSync(true);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => 'Edit manual dihapus & data dikembalikan sesuai Google Sheets.',
+            ]);
+        }
+
+        return back()->with('success', 'Edit manual direset & data dikembalikan dari Google Sheets.');
+    }
+
     public function master(Request $request)
     {
         $scope = (string) $request->query('scope', 'tubing');

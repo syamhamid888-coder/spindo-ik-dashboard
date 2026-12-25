@@ -101,31 +101,33 @@
     box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.55);
 }
 
-.spindo-input {
-    border-radius: 9999px;
-    border: 1px solid rgba(17, 17, 17, 0.1);
-    background-color: #F8F9FA;
-    padding: 0.5rem 0.9rem;
-    font-size: 0.75rem;
-    line-height: 1.25rem;
-    color: #111111;
-    transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
-}
-.spindo-input:focus {
-    outline: none;
-    border-color: #ED1B24;
-    background-color: #FFFFFF;
-    box-shadow: 0 0 0 3px rgba(237, 27, 36, 0.14);
-}
-.dark .spindo-input {
-    border-color: rgba(255, 255, 255, 0.12);
-    background-color: rgba(255, 255, 255, 0.05);
-    color: #F4F4F5;
-}
-.dark .spindo-input:focus {
-    background-color: rgba(255, 255, 255, 0.08);
-    border-color: #ED1B24;
-    box-shadow: 0 0 0 3px rgba(237, 27, 36, 0.25);
+@layer components {
+    .spindo-input {
+        border-radius: 9999px;
+        border: 1px solid rgba(17, 17, 17, 0.1);
+        background-color: #F8F9FA;
+        padding: 0.5rem 0.9rem;
+        font-size: 0.75rem;
+        line-height: 1.25rem;
+        color: #111111;
+        transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+    }
+    .spindo-input:focus {
+        outline: none;
+        border-color: #ED1B24;
+        background-color: #FFFFFF;
+        box-shadow: 0 0 0 3px rgba(237, 27, 36, 0.14);
+    }
+    .dark .spindo-input {
+        border-color: rgba(255, 255, 255, 0.12);
+        background-color: rgba(255, 255, 255, 0.05);
+        color: #F4F4F5;
+    }
+    .dark .spindo-input:focus {
+        background-color: rgba(255, 255, 255, 0.08);
+        border-color: #ED1B24;
+        box-shadow: 0 0 0 3px rgba(237, 27, 36, 0.25);
+    }
 }
 
 .spindo-scroll {

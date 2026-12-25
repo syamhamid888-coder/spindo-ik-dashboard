@@ -322,6 +322,29 @@ class IkSyncService
                 foreach (array_chunk($draftInsert, 50) as $c) {
                     DB::table('ik_audit_drafts')->insert($c);
                 }
+
+                // Re-apply persistent manual web edits
+                if (\Illuminate\Support\Facades\Schema::hasTable('ik_audit_edits')) {
+                    $edits = DB::table('ik_audit_edits')->get();
+                    foreach ($edits as $e) {
+                        DB::table('ik_audit_records')
+                            ->where('audit_id', $e->audit_id)
+                            ->where('row_index', $e->row_index)
+                            ->update([
+                                'status' => $e->status,
+                                'temuan' => $e->temuan,
+                                'keterangan' => $e->keterangan,
+                                'lokasi_dokumen' => $e->lokasi_dokumen,
+                                'pic' => $e->pic,
+                                'rev_dok' => $e->rev_dok,
+                                'auditor' => $e->auditor,
+                                'evidence_url' => $e->evidence_url,
+                                'evidence_file_id' => $e->evidence_file_id,
+                                'direvisi' => $e->direvisi,
+                                'updated_at' => $e->updated_at,
+                            ]);
+                    }
+                }
             });
 
             $ms = (int) round((microtime(true) - $started) * 1000);

@@ -320,15 +320,19 @@
                                     <div class="text-[10px]">PIC: {{ $f->pic ?: '-' }}</div>
                                 </td>
                                 <td class="py-3 px-3 text-right whitespace-nowrap">
-                                    @if ($f->evidence_url)
-                                        <button type="button"
-                                            onclick='window.openEvidenceModal(@json($f->evidence_url), @json($f->evidence_file_id), @json(($f->no_dokumen ?: $f->nama_dokumen)." — ".$f->unit_dashboard), @json($f->temuan))'
-                                            class="px-3 py-1.5 rounded-full bg-red-50 dark:bg-red-950/50 text-[#ED1B24] hover:bg-[#ED1B24] hover:text-white text-[11px] font-bold transition cursor-pointer">
-                                            Lihat Foto
-                                        </button>
-                                    @else
-                                        <span class="text-neutral-400 text-[11px]">—</span>
-                                    @endif
+                                    <div class="inline-flex items-center gap-1.5">
+                                        @if ($f->evidence_url)
+                                            <button type="button"
+                                                onclick='window.openEvidenceModal(@json($f->evidence_url), @json($f->evidence_file_id), @json(($f->no_dokumen ?: $f->nama_dokumen)." — ".$f->unit_dashboard), @json($f->temuan))'
+                                                class="px-3 py-1.5 rounded-full bg-red-50 dark:bg-red-950/50 text-[#ED1B24] hover:bg-[#ED1B24] hover:text-white text-[11px] font-bold transition cursor-pointer">
+                                                Lihat Foto
+                                            </button>
+                                        @endif
+                                        <a href="{{ route('temuan', ['scope' => $f->kelompok, 'unit' => $f->unit_dashboard, 'month' => $f->audit_month, 'status' => 'all', 'edit' => $f->id]) }}"
+                                           class="px-3 py-1.5 rounded-full bg-neutral-100 dark:bg-white/10 text-neutral-700 dark:text-neutral-200 hover:bg-[#111111] hover:text-white dark:hover:bg-[#ED1B24] text-[11px] font-bold transition">
+                                            Edit
+                                        </a>
+                                    </div>
                                 </td>
                             </tr>
                         @empty

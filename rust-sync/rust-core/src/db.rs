@@ -152,6 +152,27 @@ pub async fn ensure_schema(client: &Client) -> Result<()> {
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             );
 
+            CREATE TABLE IF NOT EXISTS ik_audit_edits (
+                id BIGSERIAL PRIMARY KEY,
+                record_key VARCHAR(255) UNIQUE NOT NULL,
+                audit_id VARCHAR(120) NOT NULL DEFAULT '',
+                row_index INTEGER NOT NULL DEFAULT 0,
+                status VARCHAR(10) NOT NULL DEFAULT '',
+                temuan TEXT NOT NULL DEFAULT '',
+                keterangan TEXT NOT NULL DEFAULT '',
+                lokasi_dokumen TEXT NOT NULL DEFAULT '',
+                pic VARCHAR(120) NOT NULL DEFAULT '',
+                rev_dok VARCHAR(40) NOT NULL DEFAULT '',
+                auditor VARCHAR(120) NOT NULL DEFAULT '',
+                evidence_url TEXT NOT NULL DEFAULT '',
+                evidence_file_id VARCHAR(120) NOT NULL DEFAULT '',
+                direvisi VARCHAR(120) NOT NULL DEFAULT '',
+                edited_by VARCHAR(120) NOT NULL DEFAULT '',
+                created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+            );
+            CREATE INDEX IF NOT EXISTS idx_ik_audit_edits_lookup ON ik_audit_edits (audit_id, row_index);
+
             CREATE TABLE IF NOT EXISTS ik_sync_logs (
                 id BIGSERIAL PRIMARY KEY,
                 spreadsheet_id VARCHAR(120) NOT NULL DEFAULT '',
@@ -242,6 +263,29 @@ pub async fn persist_workbook(client: &mut Client, wb: &ParsedWorkbook) -> Resul
     insert_audit_batch(&tx, &wb.audit_records).await?;
     insert_override_batch(&tx, &wb.monthly_overrides).await?;
     insert_draft_batch(&tx, &wb.audit_drafts).await?;
+
+    // Re-apply persistent manual web edits so Google Sheets sync never overwrites them
+    tx.execute(
+        r#"
+        UPDATE ik_audit_records AS r
+        SET status = e.status,
+            temuan = e.temuan,
+            keterangan = e.keterangan,
+            lokasi_dokumen = e.lokasi_dokumen,
+            pic = e.pic,
+            rev_dok = e.rev_dok,
+            auditor = e.auditor,
+            evidence_url = e.evidence_url,
+            evidence_file_id = e.evidence_file_id,
+            direvisi = e.direvisi,
+            updated_at = e.updated_at
+        FROM ik_audit_edits AS e
+        WHERE r.audit_id = e.audit_id
+          AND r.row_index = e.row_index
+        "#,
+        &[],
+    )
+    .await?;
 
     tx.commit().await?;
     Ok(())
