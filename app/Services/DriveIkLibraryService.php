@@ -23,7 +23,7 @@ class DriveIkLibraryService
     public function listIkFiles(bool $refresh = false): array
     {
         $folderId = $this->getFolderId();
-        $cacheKey = 'spindo_drive_ik_files_'.$folderId;
+        $cacheKey = 'spindo_drive_ik_files_v2_'.$folderId;
 
         if ($refresh) {
             Cache::forget($cacheKey);
@@ -76,7 +76,9 @@ class DriveIkLibraryService
     {
         $library = $this->listIkFiles($refresh);
         $byFull = [];
+        $byDeptShort = [];
         $byShort = [];
+        $shortDeptCounts = [];
 
         foreach ($library['files'] as $f) {
             $compact = [
@@ -85,6 +87,8 @@ class DriveIkLibraryService
                 'no_dok' => $f['no_dok'],
                 'title' => $f['title'],
                 'rev' => $f['rev'],
+                'folder_name' => $f['folder_name'] ?? 'Root',
+                'is_copy' => (bool) ($f['is_copy'] ?? false),
                 'drive_view_url' => $f['drive_view_url'],
                 'drive_preview_url' => $f['drive_preview_url'],
                 'proxy_inline_url' => $f['proxy_inline_url'],
@@ -92,25 +96,42 @@ class DriveIkLibraryService
             ];
 
             $noDok = (string) ($f['no_dok'] ?? '');
+            $codeSource = ($noDok !== '' && $noDok !== '—') ? $noDok : (string) ($f['file_name'] ?? '');
             if ($noDok !== '' && $noDok !== '—') {
                 $fullNorm = $this->normalizeCode($noDok);
                 if ($fullNorm !== '') {
-                    if (! isset($byFull[$fullNorm]) || $this->revRank($compact['rev']) >= $this->revRank($byFull[$fullNorm]['rev'] ?? '')) {
+                    if (! isset($byFull[$fullNorm]) || $this->isBetterMatch($compact, $byFull[$fullNorm])) {
                         $byFull[$fullNorm] = $compact;
                     }
                 }
             }
 
-            $shortKey = $this->extractShortCode($noDok !== '' && $noDok !== '—' ? $noDok : (string) ($f['file_name'] ?? ''));
+            $shortKey = $this->extractShortCode($codeSource);
             if ($shortKey !== '') {
-                if (! isset($byShort[$shortKey]) || $this->revRank($compact['rev']) >= $this->revRank($byShort[$shortKey]['rev'] ?? '')) {
+                $deptGroup = $this->extractDeptGroup($codeSource);
+                if ($deptGroup !== '') {
+                    $dsKey = $deptGroup.':'.$shortKey;
+                    if (! isset($byDeptShort[$dsKey]) || $this->isBetterMatch($compact, $byDeptShort[$dsKey])) {
+                        $byDeptShort[$dsKey] = $compact;
+                    }
+                    $shortDeptCounts[$shortKey][$deptGroup] = true;
+                }
+                if (! isset($byShort[$shortKey]) || $this->isBetterMatch($compact, $byShort[$shortKey])) {
                     $byShort[$shortKey] = $compact;
                 }
             }
         }
 
+        // Only keep unambiguous short codes in fallback map (prevent MTC vs WHS cross-department collisions)
+        foreach ($shortDeptCounts as $sk => $depts) {
+            if (count($depts) > 1) {
+                unset($byShort[$sk]);
+            }
+        }
+
         return [
             'by_full' => $byFull,
+            'by_dept_short' => $byDeptShort,
             'by_short' => $byShort,
             'total' => count($library['files']),
             'folder_url' => $library['folder_url'],
@@ -135,8 +156,14 @@ class DriveIkLibraryService
         }
 
         $shortKey = $this->extractShortCode($raw);
-        if ($shortKey !== '' && isset($index['by_short'][$shortKey])) {
-            return $index['by_short'][$shortKey];
+        if ($shortKey !== '') {
+            $deptGroup = $this->extractDeptGroup($raw);
+            if ($deptGroup !== '' && isset($index['by_dept_short'][$deptGroup.':'.$shortKey])) {
+                return $index['by_dept_short'][$deptGroup.':'.$shortKey];
+            }
+            if (isset($index['by_short'][$shortKey])) {
+                return $index['by_short'][$shortKey];
+            }
         }
 
         return null;
@@ -152,6 +179,39 @@ class DriveIkLibraryService
         }
 
         return '';
+    }
+
+    public function extractDeptGroup(string $code): string
+    {
+        $clean = preg_replace('/^(?:Copy of|Salinan dari)\s+/i', '', trim($code));
+        if (preg_match('/^([A-Z]{2,4})(?:[-_\/\s]|$)/i', $clean, $m)) {
+            $p = strtoupper($m[1]);
+            if (in_array($p, ['PRD', 'PDT', 'PDR', 'PD'], true)) {
+                return 'PROD';
+            }
+            if (in_array($p, ['QCC', 'QC'], true)) {
+                return 'QCC';
+            }
+            if (in_array($p, ['QAS', 'QA'], true)) {
+                return 'QAS';
+            }
+
+            return $p;
+        }
+
+        return '';
+    }
+
+    private function isBetterMatch(array $candidate, array $existing): bool
+    {
+        $candCopy = (bool) ($candidate['is_copy'] ?? false);
+        $existCopy = (bool) ($existing['is_copy'] ?? false);
+        // Prefer non-"Copy of" original files in department subfolders when rev is equal or better
+        if ($candCopy !== $existCopy) {
+            return ! $candCopy;
+        }
+
+        return $this->revRank((string) ($candidate['rev'] ?? '')) >= $this->revRank((string) ($existing['rev'] ?? ''));
     }
 
     private function revRank(string $rev): int
@@ -179,27 +239,47 @@ class DriveIkLibraryService
                 ];
             }
 
-            $html = $resp->body();
-            preg_match_all(
-                '/<div class="flip-entry" id="entry-([a-zA-Z0-9_-]+)"[^>]*>.*?<a href="([^"]+)"[^>]*>.*?<div class="flip-entry-title">([^<]+)<\/div>(?:.*?<div class="flip-entry-last-modified"><div>([^<]*)<\/div>)?/s',
-                $html,
-                $matches,
-                PREG_SET_ORDER
-            );
+            $rootParsed = $this->extractFolderEntries($resp->body(), 'Root');
+            $rawEntries = $rootParsed['files'];
+            $subfolders = $rootParsed['folders'];
+
+            // Fetch all child subfolders (PRODUCTION, MTC, 11 QUALITY CONTROL, WHS, ENGINEERING, QA) in parallel
+            if (! empty($subfolders)) {
+                $poolResponses = Http::pool(function ($pool) use ($subfolders) {
+                    foreach ($subfolders as $sf) {
+                        $pool->as($sf['id'])
+                            ->timeout(20)
+                            ->withHeaders(['User-Agent' => 'SPINDO-IK-Dashboard/1.0'])
+                            ->get("https://drive.google.com/embeddedfolderview?id={$sf['id']}#list");
+                    }
+                });
+
+                foreach ($subfolders as $sf) {
+                    $subResp = $poolResponses[$sf['id']] ?? null;
+                    if ($subResp && ! ($subResp instanceof Throwable) && $subResp->successful()) {
+                        $subParsed = $this->extractFolderEntries($subResp->body(), $sf['name']);
+                        foreach ($subParsed['files'] as $subFile) {
+                            $rawEntries[] = $subFile;
+                        }
+                    }
+                }
+            }
 
             // Build lookup from ik_master_documents to tag machines/kelompoks automatically
             $masterLookup = $this->buildMasterLookup();
 
             $files = [];
-            foreach ($matches as $m) {
-                $id = $m[1];
-                $href = $m[2];
-                if (str_contains($href, '/folders/')) {
+            $seenIds = [];
+            foreach ($rawEntries as $entry) {
+                $id = $entry['id'];
+                if (isset($seenIds[$id])) {
                     continue;
                 }
+                $seenIds[$id] = true;
 
-                $rawName = html_entity_decode(trim($m[3]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                $modified = trim(html_entity_decode($m[4] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                $rawName = $entry['name'];
+                $modified = $entry['modified'];
+                $folderName = $entry['folder_name'];
                 $parsed = $this->parseFilename($rawName);
 
                 // Enrich with matched units & kelompoks from Neon ik_master_documents
@@ -208,6 +288,8 @@ class DriveIkLibraryService
                 $files[] = [
                     'id' => $id,
                     'file_name' => $rawName,
+                    'folder_name' => $folderName,
+                    'is_copy' => $parsed['is_copy'],
                     'no_dok' => $parsed['no_dok'],
                     'title' => $parsed['title'],
                     'rev' => $parsed['rev'],
@@ -244,6 +326,43 @@ class DriveIkLibraryService
         }
     }
 
+    /**
+     * Parse files and child subfolders from a Google Drive embeddedfolderview HTML response.
+     *
+     * @return array{files: array<int, array{id: string, name: string, modified: string, folder_name: string}>, folders: array<int, array{id: string, name: string}>}
+     */
+    private function extractFolderEntries(string $html, string $folderName): array
+    {
+        preg_match_all(
+            '/<div class="flip-entry" id="entry-([a-zA-Z0-9_-]+)"[^>]*>.*?<a href="([^"]+)"[^>]*>.*?<div class="flip-entry-title">([^<]+)<\/div>(?:.*?<div class="flip-entry-last-modified"><div>([^<]*)<\/div>)?/s',
+            $html,
+            $matches,
+            PREG_SET_ORDER
+        );
+
+        $files = [];
+        $folders = [];
+        foreach ($matches as $m) {
+            $id = $m[1];
+            $href = $m[2];
+            $name = html_entity_decode(trim($m[3]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $modified = trim(html_entity_decode($m[4] ?? '', ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+            if (str_contains($href, '/folders/')) {
+                $folders[] = ['id' => $id, 'name' => $name];
+            } else {
+                $files[] = [
+                    'id' => $id,
+                    'name' => $name,
+                    'modified' => $modified,
+                    'folder_name' => $folderName,
+                ];
+            }
+        }
+
+        return ['files' => $files, 'folders' => $folders];
+    }
+
     private function parseFilename(string $rawName): array
     {
         $ext = 'PDF';
@@ -251,6 +370,12 @@ class DriveIkLibraryService
         if (preg_match('/\.([a-zA-Z0-9]{2,5})$/', $rawName, $em)) {
             $ext = strtoupper($em[1]);
             $base = preg_replace('/\.([a-zA-Z0-9]{2,5})$/', '', $rawName);
+        }
+
+        $isCopy = false;
+        if (preg_match('/^(?:Copy of|Salinan dari)\s+/i', trim($base))) {
+            $isCopy = true;
+            $base = preg_replace('/^(?:Copy of|Salinan dari)\s+/i', '', trim($base));
         }
 
         // Extract Rev from filename (e.g. REV01, Rev 04, Rev 1)
@@ -292,7 +417,7 @@ class DriveIkLibraryService
             $title = $base;
         }
 
-        $codeNorm = $this->normalizeCode($noDok ?: $rawName);
+        $codeNorm = $this->normalizeCode($noDok ?: $base);
 
         return [
             'no_dok' => $noDok ?: '—',
@@ -300,6 +425,7 @@ class DriveIkLibraryService
             'rev' => $rev,
             'prefix' => $prefix,
             'ext' => $ext,
+            'is_copy' => $isCopy,
             'code_norm' => $codeNorm,
             'short_code' => strtoupper($shortCode),
         ];

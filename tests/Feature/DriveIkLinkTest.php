@@ -140,4 +140,62 @@ HTML;
             ->assertSee('Print IK')
             ->assertSee('19jwI8Lo6txAYMMQMCMWx1nwsKdgvNUKC');
     }
+
+    public function test_drive_ik_scans_subfolders_strips_copy_prefix_and_prevents_dept_collision(): void
+    {
+        $rootHtml = <<<'HTML'
+<div class="flip-entry" id="entry-FOLDER_PROD"><a href="https://drive.google.com/drive/folders/FOLDER_PROD"><div class="flip-entry-title">PRODUCTION</div></a></div>
+<div class="flip-entry" id="entry-FOLDER_MTC"><a href="https://drive.google.com/drive/folders/FOLDER_MTC"><div class="flip-entry-title">MTC</div></a></div>
+<div class="flip-entry" id="entry-FOLDER_WHS"><a href="https://drive.google.com/drive/folders/FOLDER_WHS"><div class="flip-entry-title">WHS</div></a></div>
+<div class="flip-entry" id="entry-COPY_02_07"><a href="https://drive.google.com/file/d/COPY_02_07/view"><div class="flip-entry-title">Copy of PDT-PP-SKF-IK-02-07  IK Bongkar Pasang Roll Forming REV01.pdf</div></a></div>
+HTML;
+
+        $prodHtml = <<<'HTML'
+<div class="flip-entry" id="entry-ORIG_02_07"><a href="https://drive.google.com/file/d/ORIG_02_07/view"><div class="flip-entry-title">PDT-PP-SKF-IK-02-07 IK Bongkar Pasang Roll Forming REV01.pdf</div></a></div>
+<div class="flip-entry" id="entry-PROD_02_16"><a href="https://drive.google.com/file/d/PROD_02_16/view"><div class="flip-entry-title">PRD-PP-SKF-IK-02-16  IK Cooling Section Rev 00.pdf</div></a></div>
+<div class="flip-entry" id="entry-PROD_02_18"><a href="https://drive.google.com/file/d/PROD_02_18/view"><div class="flip-entry-title">PRD-PP-SKF-IK-02-18  IK Straightening Rev 00.pdf</div></a></div>
+HTML;
+
+        $mtcHtml = <<<'HTML'
+<div class="flip-entry" id="entry-MTC_01_01"><a href="https://drive.google.com/file/d/MTC_01_01/view"><div class="flip-entry-title">MTC-PM-SKF-IK-01-01 (IK Preventive Coil Car) Rev 02.pdf</div></a></div>
+HTML;
+
+        $whsHtml = <<<'HTML'
+<div class="flip-entry" id="entry-WHS_01_01"><a href="https://drive.google.com/file/d/WHS_01_01/view"><div class="flip-entry-title">WHS-MM-SKF-IK-01-01 IK Penerimaan Coil dan Strip - Rev 06.pdf</div></a></div>
+HTML;
+
+        Http::fake([
+            'https://drive.google.com/embeddedfolderview?id=16Uudl6SUY2v_p8WOCOLH3EUe8ZOtiioR*' => Http::response($rootHtml, 200),
+            'https://drive.google.com/embeddedfolderview?id=FOLDER_PROD*' => Http::response($prodHtml, 200),
+            'https://drive.google.com/embeddedfolderview?id=FOLDER_MTC*' => Http::response($mtcHtml, 200),
+            'https://drive.google.com/embeddedfolderview?id=FOLDER_WHS*' => Http::response($whsHtml, 200),
+        ]);
+
+        $svc = app(DriveIkLibraryService::class);
+        $idx = $svc->buildFileIndex(true);
+
+        // 1. Subfolder files discovered cleanly
+        $this->assertSame(6, $idx['total']);
+        $m16 = $svc->matchDocument('PRD/PP-SKF/IK/02-16', $idx);
+        $this->assertNotNull($m16);
+        $this->assertSame('PROD_02_16', $m16['id']);
+        $this->assertSame('PRODUCTION', $m16['folder_name']);
+
+        $m18 = $svc->matchDocument('PRD/PP-SKF/IK/02-18', $idx);
+        $this->assertNotNull($m18);
+        $this->assertSame('PROD_02_18', $m18['id']);
+
+        // 2. Original non-"Copy of" preferred over root "Copy of" duplicate
+        $m07 = $svc->matchDocument('PDT/PP-SKF/IK/02-07', $idx);
+        $this->assertNotNull($m07);
+        $this->assertSame('ORIG_02_07', $m07['id']);
+
+        // 3. Cross-department IK-01-01 stays strictly scoped by department (no MTC <-> WHS collision)
+        $mMtc = $svc->matchDocument('MTC/PM-SKF/IK/01-01', $idx);
+        $mWhs = $svc->matchDocument('WHS/MM-SKF/IK/01-01', $idx);
+        $mUnknown = $svc->matchDocument('ENG/PP-SKF/IK/01-01', $idx);
+        $this->assertSame('MTC_01_01', $mMtc['id'] ?? null);
+        $this->assertSame('WHS_01_01', $mWhs['id'] ?? null);
+        $this->assertNull($mUnknown);
+    }
 }
