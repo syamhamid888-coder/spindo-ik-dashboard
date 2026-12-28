@@ -771,7 +771,19 @@ class IkDashboardService
 
     public function createManualAuditRecord(array $payload): array
     {
-        $auditMonth = trim((string) ($payload['audit_month'] ?? now()->timezone('Asia/Jakarta')->format('Y-m')));
+        $nowWib = now()->timezone('Asia/Jakarta');
+        $auditDateRaw = trim((string) ($payload['audit_date'] ?? ''));
+        $parsedDate = null;
+        if ($auditDateRaw !== '' && preg_match('/^\d{4}-\d{2}-\d{2}$/', $auditDateRaw)) {
+            try {
+                $parsedDate = \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $auditDateRaw, 'Asia/Jakarta');
+            } catch (\Throwable) {
+                $parsedDate = null;
+            }
+        }
+        $auditMonth = $parsedDate
+            ? $parsedDate->format('Y-m')
+            : trim((string) ($payload['audit_month'] ?? $nowWib->format('Y-m')));
         $kelompok = trim((string) ($payload['kelompok'] ?? 'Tubing Eksisting'));
         $unit = trim((string) ($payload['unit_dashboard'] ?? ''));
         $mesin = trim((string) ($payload['mesin'] ?? $unit));
@@ -806,9 +818,9 @@ class IkDashboardService
         $evidenceUrl = trim((string) ($payload['evidence_url'] ?? ''));
         $evidenceFileId = $this->extractDriveFileId($evidenceUrl);
 
-        $nowWib = now()->timezone('Asia/Jakarta');
-        $auditId = 'MAN-'.str_replace('-', '', $auditMonth).'-'.$nowWib->format('dHis').'-'.strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
-        $waktuText = $nowWib->format('d/m/Y H:i:s');
+        $auditDay = $parsedDate ? $parsedDate->format('d') : $nowWib->format('d');
+        $auditId = 'MAN-'.str_replace('-', '', $auditMonth).$auditDay.'-'.$nowWib->format('His').'-'.strtoupper(substr(bin2hex(random_bytes(2)), 0, 4));
+        $waktuText = ($parsedDate ? $parsedDate->format('d/m/Y') : $nowWib->format('d/m/Y')).' '.$nowWib->format('H:i:s');
         $direvisi = 'Input Manual '.$nowWib->format('d/m/Y H:i').($auditor !== '' ? " ({$auditor})" : '');
         $now = now();
 

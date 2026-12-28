@@ -80,7 +80,8 @@ class DashboardController extends Controller
     public function temuanStore(Request $request)
     {
         $validated = $request->validate([
-            'audit_month' => ['required', 'regex:/^\d{4}-\d{2}$/'],
+            'audit_date' => ['nullable', 'date_format:Y-m-d', 'required_without:audit_month'],
+            'audit_month' => ['nullable', 'regex:/^\d{4}-\d{2}$/', 'required_without:audit_date'],
             'kelompok' => ['required', 'string', 'max:100'],
             'unit_dashboard' => ['required', 'string', 'max:120'],
             'mesin' => ['nullable', 'string', 'max:120'],

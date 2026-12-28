@@ -380,15 +380,36 @@
 
                 {{-- Body Form --}}
                 <form @submit.prevent="saveAdd()" class="p-6 overflow-y-auto spindo-scroll space-y-4">
-                    {{-- Row 1: Bulan + Unit/Area All Mesin --}}
+                    {{-- Row 1: Tanggal, Bulan, Tahun Audit + Unit/Area All Mesin --}}
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        <div>
-                            <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-1.5">Bulan Audit *</label>
-                            <select x-model="addForm.audit_month" required class="spindo-input w-full rounded-2xl font-semibold cursor-pointer">
-                                @foreach ($formOptions['monthOptions'] as $mo)
-                                    <option value="{{ $mo }}">{{ $mo }}</option>
-                                @endforeach
-                            </select>
+                        <div id="addAuditDateGroup">
+                            <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-1.5">Tanggal, Bulan, Tahun Audit *</label>
+                            <div class="grid grid-cols-12 gap-1.5">
+                                <select x-model="addForm.audit_day" @change="syncAddAuditDate()" aria-label="Tanggal Audit" required class="col-span-3 spindo-input rounded-2xl font-semibold cursor-pointer px-2.5 text-center">
+                                    <template x-for="d in addAuditDays" :key="d">
+                                        <option :value="d" x-text="d"></option>
+                                    </template>
+                                </select>
+                                <select x-model="addForm.audit_month_num" @change="syncAddAuditDate()" aria-label="Bulan Audit" required class="col-span-5 spindo-input rounded-2xl font-semibold cursor-pointer px-2.5">
+                                    <option value="01">Januari</option>
+                                    <option value="02">Februari</option>
+                                    <option value="03">Maret</option>
+                                    <option value="04">April</option>
+                                    <option value="05">Mei</option>
+                                    <option value="06">Juni</option>
+                                    <option value="07">Juli</option>
+                                    <option value="08">Agustus</option>
+                                    <option value="09">September</option>
+                                    <option value="10">Oktober</option>
+                                    <option value="11">November</option>
+                                    <option value="12">Desember</option>
+                                </select>
+                                <select x-model="addForm.audit_year" @change="syncAddAuditDate()" aria-label="Tahun Audit" required class="col-span-4 spindo-input rounded-2xl font-semibold cursor-pointer px-2.5 text-center">
+                                    <template x-for="yr in addAuditYears" :key="yr">
+                                        <option :value="yr" x-text="yr"></option>
+                                    </template>
+                                </select>
+                            </div>
                         </div>
                         <div>
                             <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-1.5">Unit / Area (Semua Mesin) *</label>
@@ -867,7 +888,11 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
             fileSizeLabel: '',
         },
         addForm: {
-            audit_month: formOptions.defaultMonth || '2026-12',
+            audit_day: String(new Date().getDate()).padStart(2, '0'),
+            audit_month_num: String(new Date().getMonth() + 1).padStart(2, '0'),
+            audit_year: String(new Date().getFullYear()),
+            audit_date: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`,
+            audit_month: formOptions.defaultMonth || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`,
             unit_key: '',
             kelompok: '',
             unit_dashboard: '',
@@ -1100,8 +1125,16 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
             this.docPicker.showAll = false;
             this.addModal.error = '';
             this.addModal.saving = false;
+            const now = new Date();
+            const defYear = String(now.getFullYear());
+            const defMonth = String(now.getMonth() + 1).padStart(2, '0');
+            const defDay = String(now.getDate()).padStart(2, '0');
             this.addForm = {
-                audit_month: this.formOptions.defaultMonth || '2026-12',
+                audit_day: defDay,
+                audit_month_num: defMonth,
+                audit_year: defYear,
+                audit_date: `${defYear}-${defMonth}-${defDay}`,
+                audit_month: `${defYear}-${defMonth}`,
                 unit_key: '',
                 kelompok: '',
                 unit_dashboard: '',
@@ -1120,6 +1153,41 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
                 evidence_url: '',
             };
             this.addModal.open = true;
+        },
+
+        get addAuditYears() {
+            const cur = new Date().getFullYear();
+            const years = [];
+            for (let y = Math.min(2024, cur - 2); y <= Math.max(2030, cur + 2); y++) {
+                years.push(String(y));
+            }
+            return years;
+        },
+
+        get addAuditDays() {
+            const y = parseInt(this.addForm.audit_year, 10) || new Date().getFullYear();
+            const m = parseInt(this.addForm.audit_month_num, 10) || 1;
+            const maxDay = new Date(y, m, 0).getDate();
+            const list = [];
+            for (let d = 1; d <= maxDay; d++) {
+                list.push(String(d).padStart(2, '0'));
+            }
+            return list;
+        },
+
+        syncAddAuditDate() {
+            const y = parseInt(this.addForm.audit_year, 10) || new Date().getFullYear();
+            const m = parseInt(this.addForm.audit_month_num, 10) || 1;
+            const maxDay = new Date(y, m, 0).getDate();
+            let d = parseInt(this.addForm.audit_day, 10) || 1;
+            if (d > maxDay) {
+                d = maxDay;
+                this.addForm.audit_day = String(d).padStart(2, '0');
+            }
+            const mm = String(m).padStart(2, '0');
+            const dd = String(d).padStart(2, '0');
+            this.addForm.audit_month = `${y}-${mm}`;
+            this.addForm.audit_date = `${y}-${mm}-${dd}`;
         },
 
         closeAdd() {
@@ -1193,8 +1261,9 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
 
             try {
                 const fd = new FormData();
+                this.syncAddAuditDate();
                 Object.entries(this.addForm).forEach(([k, v]) => {
-                    if (k !== 'unit_key' && k !== 'selected_doc_id' && v !== null && v !== undefined) {
+                    if (!['unit_key', 'selected_doc_id', 'audit_day', 'audit_month_num', 'audit_year'].includes(k) && v !== null && v !== undefined) {
                         fd.append(k, String(v));
                     }
                 });

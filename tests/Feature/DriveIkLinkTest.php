@@ -234,5 +234,26 @@ HTML;
             'record_key' => 'AUD-005|5',
             'no_dokumen' => 'PRD/PP-SKF/IK/02-41',
         ]);
+
+        // 6. Creating a manual temuan with audit_date (Tanggal, Bulan, Tahun) persists exact date and derived audit_month
+        $this->postJson('/temuan', [
+            'audit_date' => '2026-04-15',
+            'kelompok' => 'Tubing Ekspansi',
+            'unit_dashboard' => 'Mill 507',
+            'mesin' => 'Mill 507',
+            'jenis_dokumen' => 'Instruksi Kerja',
+            'no_dokumen' => 'PRD/PP-SKF/IK/02-41',
+            'nama_dokumen' => 'Penanganan Pipa Sambungan',
+            'status' => 'O',
+            'temuan' => 'Tes tanggal penuh',
+        ])
+            ->assertStatus(201)
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('record.bulan', '2026-04')
+            ->assertJsonPath('record.has_ik_file', 'yes');
+
+        $created = DB::table('ik_audit_records')->where('temuan', 'Tes tanggal penuh')->first();
+        $this->assertNotNull($created);
+        $this->assertStringStartsWith('15/04/2026 ', $created->tanggal_audit_raw);
     }
 }
