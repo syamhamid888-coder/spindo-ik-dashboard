@@ -67,6 +67,98 @@ class DriveIkLibraryService
         return null;
     }
 
+    /**
+     * Build a fast lookup index of all Drive IK files keyed by full normalized code and canonical short code.
+     *
+     * @return array{by_full: array<string, array<string, mixed>>, by_short: array<string, array<string, mixed>>, total: int, folder_url: string, error: ?string}
+     */
+    public function buildFileIndex(bool $refresh = false): array
+    {
+        $library = $this->listIkFiles($refresh);
+        $byFull = [];
+        $byShort = [];
+
+        foreach ($library['files'] as $f) {
+            $compact = [
+                'id' => $f['id'],
+                'file_name' => $f['file_name'],
+                'no_dok' => $f['no_dok'],
+                'title' => $f['title'],
+                'rev' => $f['rev'],
+                'drive_view_url' => $f['drive_view_url'],
+                'drive_preview_url' => $f['drive_preview_url'],
+                'proxy_inline_url' => $f['proxy_inline_url'],
+                'proxy_download_url' => $f['proxy_download_url'],
+            ];
+
+            $noDok = (string) ($f['no_dok'] ?? '');
+            if ($noDok !== '' && $noDok !== '—') {
+                $fullNorm = $this->normalizeCode($noDok);
+                if ($fullNorm !== '') {
+                    if (! isset($byFull[$fullNorm]) || $this->revRank($compact['rev']) >= $this->revRank($byFull[$fullNorm]['rev'] ?? '')) {
+                        $byFull[$fullNorm] = $compact;
+                    }
+                }
+            }
+
+            $shortKey = $this->extractShortCode($noDok !== '' && $noDok !== '—' ? $noDok : (string) ($f['file_name'] ?? ''));
+            if ($shortKey !== '') {
+                if (! isset($byShort[$shortKey]) || $this->revRank($compact['rev']) >= $this->revRank($byShort[$shortKey]['rev'] ?? '')) {
+                    $byShort[$shortKey] = $compact;
+                }
+            }
+        }
+
+        return [
+            'by_full' => $byFull,
+            'by_short' => $byShort,
+            'total' => count($library['files']),
+            'folder_url' => $library['folder_url'],
+            'error' => $library['error'],
+        ];
+    }
+
+    /**
+     * Match a document number (e.g. PRD/PP-SKF/IK/02-41) to its PDF file in the Google Drive IK folder.
+     */
+    public function matchDocument(?string $noDok, ?array $index = null): ?array
+    {
+        $raw = trim((string) $noDok);
+        if ($raw === '' || $raw === '-' || $raw === '—') {
+            return null;
+        }
+
+        $index = $index ?? $this->buildFileIndex(false);
+        $fullNorm = $this->normalizeCode($raw);
+        if ($fullNorm !== '' && isset($index['by_full'][$fullNorm])) {
+            return $index['by_full'][$fullNorm];
+        }
+
+        $shortKey = $this->extractShortCode($raw);
+        if ($shortKey !== '' && isset($index['by_short'][$shortKey])) {
+            return $index['by_short'][$shortKey];
+        }
+
+        return null;
+    }
+
+    public function extractShortCode(string $code): string
+    {
+        if (preg_match('/(?:^|[^A-Z0-9])(IK)[-_\/.\s]?(\d{1,3})[-_.](\d{1,3})(?:$|[^0-9])/i', $code, $m)) {
+            return sprintf('IK-%d-%d', (int) $m[2], (int) $m[3]);
+        }
+        if (preg_match('/(?:^|[^A-Z0-9])(P)[-_\/](\d{1,3})[-_.](\d{1,3})(?:$|[^0-9])/i', $code, $m)) {
+            return sprintf('P-%d-%d', (int) $m[2], (int) $m[3]);
+        }
+
+        return '';
+    }
+
+    private function revRank(string $rev): int
+    {
+        return is_numeric($rev) ? (int) $rev : -1;
+    }
+
     private function fetchFromDrive(string $folderId): array
     {
         $folderUrl = 'https://drive.google.com/drive/folders/'.$folderId;

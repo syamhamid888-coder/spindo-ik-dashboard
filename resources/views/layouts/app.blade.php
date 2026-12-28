@@ -206,6 +206,67 @@
         </div>
     </div>
 
+    {{-- Global Hidden Same-Origin Frame for 1-Click Print IK --}}
+    <iframe id="globalIkPrintFrame" class="no-print fixed -left-[9999px] -top-[9999px] w-px h-px border-0" title="Global Print IK Frame"></iframe>
+
+    {{-- Global IK PDF Preview & Print Modal --}}
+    <div id="globalIkPreviewModal"
+         x-data="{
+             open: false,
+             file: null,
+             printModalFrame() {
+                 const frame = this.$refs.globalPreviewFrame;
+                 if (!frame) return;
+                 try {
+                     frame.contentWindow.focus();
+                     frame.contentWindow.print();
+                 } catch (e) {
+                     if (this.file?.proxy_inline_url) window.open(this.file.proxy_inline_url, '_blank');
+                 }
+             }
+         }"
+         @open-ik-preview.window="file = $event.detail.file || null; open = Boolean(file);"
+         @keydown.escape.window="open = false"
+         x-show="open"
+         x-cloak
+         class="no-print fixed inset-0 z-[96] flex items-center justify-center p-3 sm:p-5">
+        <div @click="open = false" class="absolute inset-0 bg-black/65 backdrop-blur-xs"></div>
+        <div @click.stop class="relative w-full max-w-5xl h-[90vh] rounded-3xl bg-white dark:bg-[#14161A] border border-black/10 dark:border-white/10 shadow-2xl overflow-hidden flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-neutral-100 dark:border-white/10">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold">GOOGLE DRIVE IK</span>
+                        <span class="font-mono text-xs font-extrabold text-[#ED1B24]" x-text="file?.no_dok"></span>
+                        <span x-show="file?.rev" class="px-2 py-0.5 rounded-full bg-neutral-100 dark:bg-white/10 text-[10px] font-bold" x-text="'Rev ' + file?.rev"></span>
+                    </div>
+                    <h3 class="text-sm font-extrabold truncate mt-0.5" x-text="file?.title"></h3>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" @click="printModalFrame()"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full spindo-red-gradient text-white text-xs font-extrabold shadow-xs hover:opacity-95 transition cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/></svg>
+                        Print Sekarang
+                    </button>
+                    <a :href="file?.proxy_download_url"
+                       class="px-3.5 py-2 rounded-full bg-neutral-100 dark:bg-white/10 text-xs font-bold hover:bg-emerald-600 hover:text-white transition">
+                        Download PDF ↓
+                    </a>
+                    <a :href="file?.drive_view_url" target="_blank" rel="noopener noreferrer"
+                       class="px-3.5 py-2 rounded-full bg-neutral-100 dark:bg-white/10 text-xs font-bold hover:bg-[#111111] hover:text-white transition">
+                        Drive ↗
+                    </a>
+                    <button type="button" @click="open = false"
+                            class="w-8 h-8 rounded-full bg-neutral-100 dark:bg-white/10 flex items-center justify-center hover:bg-neutral-200 dark:hover:bg-white/20 cursor-pointer">✕</button>
+                </div>
+            </div>
+            <div class="flex-1 bg-neutral-900 relative">
+                <template x-if="open && file">
+                    <iframe x-ref="globalPreviewFrame" :src="file.proxy_inline_url" class="w-full h-full border-0 bg-white"></iframe>
+                </template>
+            </div>
+        </div>
+    </div>
+
     @stack('scripts')
 </body>
 </html>

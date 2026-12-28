@@ -163,6 +163,61 @@ window.openEvidenceModal = function (url, fileId, title = 'Bukti Temuan Audit', 
     }));
 };
 
+// Global IK PDF Preview Modal trigger (from Drive folder 16Uudl6SUY2v_p8WOCOLH3EUe8ZOtiioR)
+window.openIkPreviewModal = function (ikFile) {
+    if (!ikFile || !ikFile.proxy_inline_url) return;
+    window.dispatchEvent(new CustomEvent('open-ik-preview', {
+        detail: { file: ikFile },
+    }));
+};
+
+// Global 1-click direct Print IK via hidden same-origin PDF iframe
+window.printIkDirect = function (ikFile, buttonEl = null) {
+    if (!ikFile || !ikFile.proxy_inline_url) return;
+    const frame = document.getElementById('globalIkPrintFrame');
+    if (!frame) {
+        window.openIkPreviewModal(ikFile);
+        return;
+    }
+
+    const originalHtml = buttonEl ? buttonEl.innerHTML : null;
+    if (buttonEl) {
+        buttonEl.disabled = true;
+        buttonEl.dataset.printing = '1';
+        buttonEl.innerHTML = '<svg class="w-3 h-3 animate-spin" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-6.219-8.56"/></svg><span>Memuat...</span>';
+    }
+
+    const restoreBtn = () => {
+        if (buttonEl && originalHtml !== null) {
+            buttonEl.disabled = false;
+            delete buttonEl.dataset.printing;
+            buttonEl.innerHTML = originalHtml;
+        }
+    };
+
+    const onLoad = () => {
+        frame.removeEventListener('load', onLoad);
+        setTimeout(() => {
+            restoreBtn();
+            try {
+                frame.contentWindow.focus();
+                frame.contentWindow.print();
+            } catch (e) {
+                window.openIkPreviewModal(ikFile);
+            }
+        }, 450);
+    };
+
+    frame.addEventListener('load', onLoad);
+    const sep = ikFile.proxy_inline_url.includes('?') ? '&' : '?';
+    frame.src = ikFile.proxy_inline_url + sep + '_t=' + Date.now();
+
+    setTimeout(() => {
+        frame.removeEventListener('load', onLoad);
+        restoreBtn();
+    }, 15000);
+};
+
 if (localStorage.getItem('spindo-ik-theme') === 'dark') {
     document.documentElement.classList.add('dark');
 }

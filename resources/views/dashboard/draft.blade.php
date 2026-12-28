@@ -83,13 +83,27 @@
                                 @if (!empty($it['temuan']))
                                     <p class="mt-1 text-amber-700 dark:text-amber-400 font-medium">Temuan: {{ $it['temuan'] }}</p>
                                 @endif
-                                @if (!empty($evUrl))
-                                    <button type="button"
-                                        onclick='window.openEvidenceModal(@json($evUrl), @json($evId), @json(($it["noDok"] ?? $it["nama"] ?? "Draft")." — ".$d->unit_dashboard), @json($it["temuan"] ?? ""))'
-                                        class="mt-1.5 text-[10px] font-bold text-[#ED1B24] hover:underline cursor-pointer">
-                                        Lihat Bukti Foto ↗
-                                    </button>
-                                @endif
+                                <div class="mt-1.5 flex flex-wrap items-center gap-2">
+                                    @if (!empty($it['ik_file']))
+                                        <button type="button"
+                                            onclick='window.printIkDirect(@json($it["ik_file"]), this)'
+                                            class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full spindo-red-gradient text-white text-[10px] font-extrabold cursor-pointer">
+                                            Print IK
+                                        </button>
+                                        <button type="button"
+                                            onclick='window.openIkPreviewModal(@json($it["ik_file"]))'
+                                            class="text-[10px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer">
+                                            Preview PDF ↗
+                                        </button>
+                                    @endif
+                                    @if (!empty($evUrl))
+                                        <button type="button"
+                                            onclick='window.openEvidenceModal(@json($evUrl), @json($evId), @json(($it["noDok"] ?? $it["nama"] ?? "Draft")." — ".$d->unit_dashboard), @json($it["temuan"] ?? ""))'
+                                            class="text-[10px] font-bold text-[#ED1B24] hover:underline cursor-pointer">
+                                            Lihat Bukti Foto ↗
+                                        </button>
+                                    @endif
+                                </div>
                             </div>
                         @endforeach
                     </div>

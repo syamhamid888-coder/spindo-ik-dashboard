@@ -28,6 +28,11 @@ class DashboardController extends Controller
         $mode = (string) $request->query('mode', 'effective');
 
         $data = $this->dashboard->getOverviewData($scope, $month, $kategori, $mode);
+        $ikIndex = $this->driveIk->buildFileIndex(false);
+        foreach ($data['recentFindings'] ?? [] as $finding) {
+            $finding->ik_file = $this->driveIk->matchDocument($finding->no_dokumen ?? '', $ikIndex);
+        }
+        $data['ikDriveFolderUrl'] = $ikIndex['folder_url'];
 
         return view('dashboard.overview', $data);
     }
@@ -53,6 +58,20 @@ class DashboardController extends Controller
         $kategori = (string) $request->query('kategori', 'all');
 
         $data = $this->dashboard->getAuditRecords($scope, $month, $status, $unit, $kategori);
+        $ikIndex = $this->driveIk->buildFileIndex($request->boolean('refresh_ik'));
+        $matchedCount = 0;
+        foreach ($data['rows'] as &$row) {
+            $match = $this->driveIk->matchDocument($row['no_dok'] ?? '', $ikIndex);
+            $row['ik_file'] = $match;
+            $row['has_ik_file'] = $match ? 'yes' : 'no';
+            if ($match) {
+                $matchedCount++;
+            }
+        }
+        unset($row);
+        $data['ikDriveFolderUrl'] = $ikIndex['folder_url'];
+        $data['ikLibraryTotal'] = $ikIndex['total'];
+        $data['ikMatchedCount'] = $matchedCount;
 
         return view('dashboard.temuan', $data);
     }
@@ -88,6 +107,9 @@ class DashboardController extends Controller
         }
 
         $record = $this->dashboard->createManualAuditRecord($validated);
+        $match = $this->driveIk->matchDocument($record['no_dok'] ?? '');
+        $record['ik_file'] = $match;
+        $record['has_ik_file'] = $match ? 'yes' : 'no';
 
         return response()->json([
             'ok' => true,
@@ -128,6 +150,10 @@ class DashboardController extends Controller
 
             return back()->with('error', 'Data temuan tidak ditemukan.');
         }
+
+        $match = $this->driveIk->matchDocument($updated['no_dok'] ?? '');
+        $updated['ik_file'] = $match;
+        $updated['has_ik_file'] = $match ? 'yes' : 'no';
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -172,6 +198,20 @@ class DashboardController extends Controller
         $jenis = (string) $request->query('jenis', '');
 
         $data = $this->dashboard->getMasterDocuments($scope, $unit, $jenis);
+        $ikIndex = $this->driveIk->buildFileIndex($request->boolean('refresh_ik'));
+        $matchedCount = 0;
+        foreach ($data['rows'] as &$row) {
+            $match = $this->driveIk->matchDocument($row['no_dok'] ?? '', $ikIndex);
+            $row['ik_file'] = $match;
+            $row['has_ik_file'] = $match ? 'yes' : 'no';
+            if ($match) {
+                $matchedCount++;
+            }
+        }
+        unset($row);
+        $data['ikDriveFolderUrl'] = $ikIndex['folder_url'];
+        $data['ikLibraryTotal'] = $ikIndex['total'];
+        $data['ikMatchedCount'] = $matchedCount;
 
         return view('dashboard.master', $data);
     }
@@ -271,6 +311,14 @@ class DashboardController extends Controller
     {
         $scope = (string) $request->query('scope', 'all');
         $data = $this->dashboard->getDraftsData($scope);
+        $ikIndex = $this->driveIk->buildFileIndex(false);
+        foreach ($data['drafts'] ?? [] as $draft) {
+            foreach ($draft->items as &$item) {
+                $item['ik_file'] = $this->driveIk->matchDocument($item['noDok'] ?? '', $ikIndex);
+            }
+            unset($item);
+        }
+        $data['ikDriveFolderUrl'] = $ikIndex['folder_url'];
 
         return view('dashboard.draft', $data);
     }

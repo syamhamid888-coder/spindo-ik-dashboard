@@ -52,6 +52,12 @@
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
                     Tambah Temuan
                 </button>
+                <a href="{{ $ikDriveFolderUrl ?? config('spindo.ik_drive_folder_url') }}" target="_blank" rel="noopener noreferrer"
+                   title="Buka Folder Google Drive Master PDF IK"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white dark:bg-[#14161A] border border-black/8 dark:border-white/10 hover:border-emerald-500/60 text-xs font-bold transition shadow-xs">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span>Drive IK ({{ $ikMatchedCount ?? 0 }}) ↗</span>
+                </a>
             </div>
         </div>
 
@@ -188,6 +194,19 @@
                             </div>
                         </div>
                     </div>
+                    {{-- Quick Filter: Only rows linked to Drive IK PDF --}}
+                    <button type="button"
+                            @click="filters.has_ik_file = filters.has_ik_file === 'yes' ? '' : 'yes'; page = 1;"
+                            :class="filters.has_ik_file === 'yes'
+                                ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                : 'bg-white dark:bg-[#14161A] text-neutral-700 dark:text-neutral-200 border-black/10 dark:border-white/10 hover:border-emerald-500/60'"
+                            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-bold whitespace-nowrap transition cursor-pointer">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/></svg>
+                        <span>Siap Print IK</span>
+                        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold"
+                              :class="filters.has_ik_file === 'yes' ? 'bg-white/20 text-white' : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'"
+                              x-text="rows.filter(r => r.has_ik_file === 'yes').length"></span>
+                    </button>
                 </div>
 
                 <div class="flex items-center gap-2 text-xs text-neutral-500">
@@ -227,8 +246,23 @@
                                 </td>
                                 <td class="py-3 px-3 max-w-xs">
                                     <div class="flex items-center gap-1.5 flex-wrap">
-                                        <span class="font-mono text-[11px] font-bold text-[#ED1B24]" x-text="r.no_dok"></span>
+                                        <template x-if="r.ik_file">
+                                            <button type="button" @click="window.openIkPreviewModal(r.ik_file)"
+                                                    :title="'Preview PDF Drive: ' + r.ik_file.file_name"
+                                                    class="font-mono text-[11px] font-bold text-[#ED1B24] hover:underline cursor-pointer text-left"
+                                                    x-text="r.no_dok"></button>
+                                        </template>
+                                        <template x-if="!r.ik_file">
+                                            <span class="font-mono text-[11px] font-bold text-[#ED1B24]" x-text="r.no_dok"></span>
+                                        </template>
                                         <span class="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-white/10 text-[9px] font-bold" x-text="'Rev ' + r.rev"></span>
+                                        <template x-if="r.ik_file">
+                                            <button type="button" @click="window.openIkPreviewModal(r.ik_file)"
+                                                    :title="'Tersambung Google Drive: ' + r.ik_file.file_name"
+                                                    class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-600 hover:text-white text-[9px] font-extrabold transition cursor-pointer">
+                                                PDF Drive ↗
+                                            </button>
+                                        </template>
                                         <span x-show="r.is_manual" :title="r.direvisi"
                                               class="px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 text-[9px] font-bold">Manual</span>
                                         <span x-show="r.is_edited && !r.is_manual" :title="r.direvisi"
@@ -253,6 +287,15 @@
                                 </td>
                                 <td class="py-3 px-3 text-right whitespace-nowrap">
                                     <div class="inline-flex items-center gap-1.5">
+                                        <template x-if="r.ik_file">
+                                            <button type="button"
+                                                @click="window.printIkDirect(r.ik_file, $el)"
+                                                :title="'Print langsung PDF IK dari Google Drive: ' + r.ik_file.file_name"
+                                                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full spindo-red-gradient text-white hover:opacity-95 text-[11px] font-extrabold shadow-xs transition cursor-pointer">
+                                                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/></svg>
+                                                <span>Print IK</span>
+                                            </button>
+                                        </template>
                                         <template x-if="r.evidence_url">
                                             <button type="button"
                                                 @click="window.openEvidenceModal(r.evidence_url, r.evidence_file_id, r.no_dok + ' — ' + r.unit, r.temuan)"
@@ -693,7 +736,7 @@ window.temuanManager = function ({ rows, counts, formOptions, autoEditId, csrfTo
     const base = window.spindoTable({
         rows,
         searchKeys: ['audit_id','unit','kelompok','no_dok','nama_dok','pic','temuan','keterangan','auditor','lokasi'],
-        filters: { unit: '', kelompok: '' },
+        filters: { unit: '', kelompok: '', has_ik_file: '' },
         defaultPerPage: 20,
     });
 

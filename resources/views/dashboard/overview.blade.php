@@ -302,7 +302,18 @@
                                     <span class="block text-[10px] text-neutral-500">{{ $f->kelompok }} • {{ $f->audit_month }}</span>
                                 </td>
                                 <td class="py-3 px-3 max-w-xs">
-                                    <span class="font-mono text-[11px] font-bold text-[#ED1B24]">{{ $f->no_dokumen ?: '—' }}</span>
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        @if (!empty($f->ik_file))
+                                            <button type="button"
+                                                onclick='window.openIkPreviewModal(@json($f->ik_file))'
+                                                class="font-mono text-[11px] font-bold text-[#ED1B24] hover:underline cursor-pointer text-left">
+                                                {{ $f->no_dokumen ?: '—' }}
+                                            </button>
+                                            <span class="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[9px] font-extrabold">PDF Drive</span>
+                                        @else
+                                            <span class="font-mono text-[11px] font-bold text-[#ED1B24]">{{ $f->no_dokumen ?: '—' }}</span>
+                                        @endif
+                                    </div>
                                     <span class="block text-xs font-semibold truncate" title="{{ $f->nama_dokumen }}">{{ $f->nama_dokumen }}</span>
                                 </td>
                                 <td class="py-3 px-3 whitespace-nowrap">
@@ -321,6 +332,14 @@
                                 </td>
                                 <td class="py-3 px-3 text-right whitespace-nowrap">
                                     <div class="inline-flex items-center gap-1.5">
+                                        @if (!empty($f->ik_file))
+                                            <button type="button"
+                                                onclick='window.printIkDirect(@json($f->ik_file), this)'
+                                                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full spindo-red-gradient text-white hover:opacity-95 text-[11px] font-extrabold shadow-xs transition cursor-pointer">
+                                                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/></svg>
+                                                <span>Print IK</span>
+                                            </button>
+                                        @endif
                                         @if ($f->evidence_url)
                                             <button type="button"
                                                 onclick='window.openEvidenceModal(@json($f->evidence_url), @json($f->evidence_file_id), @json(($f->no_dokumen ?: $f->nama_dokumen)." — ".$f->unit_dashboard), @json($f->temuan))'
