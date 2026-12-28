@@ -291,7 +291,9 @@
                             <th class="py-2.5 px-3">Status</th>
                             <th class="py-2.5 px-3">Temuan / Catatan</th>
                             <th class="py-2.5 px-3">Auditor / PIC</th>
-                            <th class="py-2.5 px-3 text-right">Bukti</th>
+                            <th class="py-2.5 px-3 text-center whitespace-nowrap">Print IK</th>
+                            <th class="py-2.5 px-3 text-center whitespace-nowrap">Lampiran</th>
+                            <th class="py-2.5 px-3 text-right whitespace-nowrap">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-neutral-100 dark:divide-white/5">
@@ -330,33 +332,39 @@
                                     <div>{{ $f->auditor ?: '-' }}</div>
                                     <div class="text-[10px]">PIC: {{ $f->pic ?: '-' }}</div>
                                 </td>
+                                <td class="py-3 px-3 text-center whitespace-nowrap">
+                                    @if (!empty($f->ik_file))
+                                        <button type="button"
+                                            onclick='window.printIkDirect(@json($f->ik_file), this)'
+                                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full spindo-red-gradient text-white hover:opacity-95 text-[11px] font-extrabold shadow-xs transition cursor-pointer">
+                                            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/></svg>
+                                            <span>Print IK</span>
+                                        </button>
+                                    @else
+                                        <span class="text-[11px] text-neutral-400">—</span>
+                                    @endif
+                                </td>
+                                <td class="py-3 px-3 text-center whitespace-nowrap">
+                                    @if ($f->evidence_url)
+                                        <button type="button"
+                                            onclick='window.openEvidenceModal(@json($f->evidence_url), @json($f->evidence_file_id), @json(($f->no_dokumen ?: $f->nama_dokumen)." — ".$f->unit_dashboard), @json($f->temuan))'
+                                            class="px-3 py-1.5 rounded-full bg-red-50 dark:bg-red-950/50 text-[#ED1B24] hover:bg-[#ED1B24] hover:text-white text-[11px] font-bold transition cursor-pointer">
+                                            Lihat Foto
+                                        </button>
+                                    @else
+                                        <span class="text-[11px] text-neutral-400">—</span>
+                                    @endif
+                                </td>
                                 <td class="py-3 px-3 text-right whitespace-nowrap">
-                                    <div class="inline-flex items-center gap-1.5">
-                                        @if (!empty($f->ik_file))
-                                            <button type="button"
-                                                onclick='window.printIkDirect(@json($f->ik_file), this)'
-                                                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full spindo-red-gradient text-white hover:opacity-95 text-[11px] font-extrabold shadow-xs transition cursor-pointer">
-                                                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/></svg>
-                                                <span>Print IK</span>
-                                            </button>
-                                        @endif
-                                        @if ($f->evidence_url)
-                                            <button type="button"
-                                                onclick='window.openEvidenceModal(@json($f->evidence_url), @json($f->evidence_file_id), @json(($f->no_dokumen ?: $f->nama_dokumen)." — ".$f->unit_dashboard), @json($f->temuan))'
-                                                class="px-3 py-1.5 rounded-full bg-red-50 dark:bg-red-950/50 text-[#ED1B24] hover:bg-[#ED1B24] hover:text-white text-[11px] font-bold transition cursor-pointer">
-                                                Lihat Foto
-                                            </button>
-                                        @endif
-                                        <a href="{{ route('temuan', ['scope' => $f->kelompok, 'unit' => $f->unit_dashboard, 'month' => $f->audit_month, 'status' => 'all', 'edit' => $f->id]) }}"
-                                           class="px-3 py-1.5 rounded-full bg-neutral-100 dark:bg-white/10 text-neutral-700 dark:text-neutral-200 hover:bg-[#111111] hover:text-white dark:hover:bg-[#ED1B24] text-[11px] font-bold transition">
-                                            Edit
-                                        </a>
-                                    </div>
+                                    <a href="{{ route('temuan', ['scope' => $f->kelompok, 'unit' => $f->unit_dashboard, 'month' => $f->audit_month, 'status' => 'all', 'edit' => $f->id]) }}"
+                                       class="inline-flex items-center px-3 py-1.5 rounded-full bg-neutral-100 dark:bg-white/10 text-neutral-700 dark:text-neutral-200 hover:bg-[#111111] hover:text-white dark:hover:bg-[#ED1B24] text-[11px] font-bold transition">
+                                        Edit
+                                    </a>
                                 </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="py-8 text-center text-neutral-500">Tidak ada temuan O/X pada filter ini.</td>
+                                <td colspan="8" class="py-8 text-center text-neutral-500">Tidak ada temuan O/X pada filter ini.</td>
                             </tr>
                         @endforelse
                     </tbody>

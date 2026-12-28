@@ -230,7 +230,9 @@
                             <th class="py-2.5 px-3 cursor-pointer" @click="toggleSort('status')">Status <span x-text="sortIcon('status')"></span></th>
                             <th class="py-2.5 px-3">Temuan &amp; Catatan</th>
                             <th class="py-2.5 px-3">PIC / Auditor</th>
-                            <th class="py-2.5 px-3 text-right">Bukti &amp; Aksi</th>
+                            <th class="py-2.5 px-3 text-center whitespace-nowrap">Print IK</th>
+                            <th class="py-2.5 px-3 text-center whitespace-nowrap">Lampiran</th>
+                            <th class="py-2.5 px-3 text-right whitespace-nowrap">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-neutral-100 dark:divide-white/5">
@@ -285,35 +287,43 @@
                                     <div>PIC: <strong class="text-neutral-700 dark:text-neutral-300" x-text="r.pic"></strong></div>
                                     <div>Aud: <span x-text="r.auditor"></span></div>
                                 </td>
-                                <td class="py-3 px-3 text-right whitespace-nowrap">
-                                    <div class="inline-flex items-center gap-1.5">
-                                        <template x-if="r.ik_file">
-                                            <button type="button"
-                                                @click="window.printIkDirect(r.ik_file, $el)"
-                                                :title="'Print langsung PDF IK dari Google Drive: ' + r.ik_file.file_name"
-                                                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full spindo-red-gradient text-white hover:opacity-95 text-[11px] font-extrabold shadow-xs transition cursor-pointer">
-                                                <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/></svg>
-                                                <span>Print IK</span>
-                                            </button>
-                                        </template>
-                                        <template x-if="r.evidence_url">
-                                            <button type="button"
-                                                @click="window.openEvidenceModal(r.evidence_url, r.evidence_file_id, r.no_dok + ' — ' + r.unit, r.temuan)"
-                                                class="px-3 py-1.5 rounded-full bg-red-50 dark:bg-red-950/50 text-[#ED1B24] hover:bg-[#ED1B24] hover:text-white text-[11px] font-bold transition cursor-pointer">
-                                                Lihat Foto
-                                            </button>
-                                        </template>
-                                        <button type="button" @click="openEdit(r)"
-                                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-neutral-100 dark:bg-white/10 text-neutral-800 dark:text-neutral-200 hover:bg-[#111111] hover:text-white dark:hover:bg-[#ED1B24] text-[11px] font-bold transition cursor-pointer">
-                                            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path stroke-linecap="round" stroke-linejoin="round" d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-                                            Edit
+                                <td class="py-3 px-3 text-center whitespace-nowrap">
+                                    <template x-if="r.ik_file">
+                                        <button type="button"
+                                            @click="window.printIkDirect(r.ik_file, $el)"
+                                            :title="'Print langsung PDF IK dari Google Drive: ' + r.ik_file.file_name"
+                                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full spindo-red-gradient text-white hover:opacity-95 text-[11px] font-extrabold shadow-xs transition cursor-pointer">
+                                            <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z"/></svg>
+                                            <span>Print IK</span>
                                         </button>
-                                    </div>
+                                    </template>
+                                    <template x-if="!r.ik_file">
+                                        <span class="text-[11px] text-neutral-400">—</span>
+                                    </template>
+                                </td>
+                                <td class="py-3 px-3 text-center whitespace-nowrap">
+                                    <template x-if="r.evidence_url">
+                                        <button type="button"
+                                            @click="window.openEvidenceModal(r.evidence_url, r.evidence_file_id, r.no_dok + ' — ' + r.unit, r.temuan)"
+                                            class="px-3 py-1.5 rounded-full bg-red-50 dark:bg-red-950/50 text-[#ED1B24] hover:bg-[#ED1B24] hover:text-white text-[11px] font-bold transition cursor-pointer">
+                                            Lihat Foto
+                                        </button>
+                                    </template>
+                                    <template x-if="!r.evidence_url">
+                                        <span class="text-[11px] text-neutral-400">—</span>
+                                    </template>
+                                </td>
+                                <td class="py-3 px-3 text-right whitespace-nowrap">
+                                    <button type="button" @click="openEdit(r)"
+                                        class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-neutral-100 dark:bg-white/10 text-neutral-800 dark:text-neutral-200 hover:bg-[#111111] hover:text-white dark:hover:bg-[#ED1B24] text-[11px] font-bold transition cursor-pointer">
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path stroke-linecap="round" stroke-linejoin="round" d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                                        Edit
+                                    </button>
                                 </td>
                             </tr>
                         </template>
                         <tr x-show="pageItems.length === 0">
-                            <td colspan="7" class="py-10 text-center text-neutral-500">Tidak ada data audit yang cocok dengan filter.</td>
+                            <td colspan="9" class="py-10 text-center text-neutral-500">Tidak ada data audit yang cocok dengan filter.</td>
                         </tr>
                     </tbody>
                 </table>
