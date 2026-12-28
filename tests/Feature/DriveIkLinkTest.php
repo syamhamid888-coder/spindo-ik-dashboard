@@ -141,61 +141,98 @@ HTML;
             ->assertSee('19jwI8Lo6txAYMMQMCMWx1nwsKdgvNUKC');
     }
 
-    public function test_drive_ik_scans_subfolders_strips_copy_prefix_and_prevents_dept_collision(): void
+    public function test_subfolder_scan_copy_of_strip_and_strict_no_dokumen_edit_from_drive_list(): void
     {
         $rootHtml = <<<'HTML'
-<div class="flip-entry" id="entry-FOLDER_PROD"><a href="https://drive.google.com/drive/folders/FOLDER_PROD"><div class="flip-entry-title">PRODUCTION</div></a></div>
-<div class="flip-entry" id="entry-FOLDER_MTC"><a href="https://drive.google.com/drive/folders/FOLDER_MTC"><div class="flip-entry-title">MTC</div></a></div>
-<div class="flip-entry" id="entry-FOLDER_WHS"><a href="https://drive.google.com/drive/folders/FOLDER_WHS"><div class="flip-entry-title">WHS</div></a></div>
-<div class="flip-entry" id="entry-COPY_02_07"><a href="https://drive.google.com/file/d/COPY_02_07/view"><div class="flip-entry-title">Copy of PDT-PP-SKF-IK-02-07  IK Bongkar Pasang Roll Forming REV01.pdf</div></a></div>
+<div class="flip-entry" id="entry-1Aunx99UbW43TA8kuESPMorM6XTsPSbE2"><a href="https://drive.google.com/drive/folders/1Aunx99UbW43TA8kuESPMorM6XTsPSbE2"><div class="flip-entry-title">PRODUCTION</div></a></div>
+<div class="flip-entry" id="entry-1COPY000000000000000000000000001"><a href="https://drive.google.com/file/d/1COPY000000000000000000000000001/view"><div class="flip-entry-title">Copy of PDT-PP-SKF-IK-02-07  IK Bongkar Pasang Roll Forming dan Sizing REV01.pdf</div><div class="flip-entry-last-modified"><div>2026-12-23</div></div></a></div>
 HTML;
 
-        $prodHtml = <<<'HTML'
-<div class="flip-entry" id="entry-ORIG_02_07"><a href="https://drive.google.com/file/d/ORIG_02_07/view"><div class="flip-entry-title">PDT-PP-SKF-IK-02-07 IK Bongkar Pasang Roll Forming REV01.pdf</div></a></div>
-<div class="flip-entry" id="entry-PROD_02_16"><a href="https://drive.google.com/file/d/PROD_02_16/view"><div class="flip-entry-title">PRD-PP-SKF-IK-02-16  IK Cooling Section Rev 00.pdf</div></a></div>
-<div class="flip-entry" id="entry-PROD_02_18"><a href="https://drive.google.com/file/d/PROD_02_18/view"><div class="flip-entry-title">PRD-PP-SKF-IK-02-18  IK Straightening Rev 00.pdf</div></a></div>
-HTML;
-
-        $mtcHtml = <<<'HTML'
-<div class="flip-entry" id="entry-MTC_01_01"><a href="https://drive.google.com/file/d/MTC_01_01/view"><div class="flip-entry-title">MTC-PM-SKF-IK-01-01 (IK Preventive Coil Car) Rev 02.pdf</div></a></div>
-HTML;
-
-        $whsHtml = <<<'HTML'
-<div class="flip-entry" id="entry-WHS_01_01"><a href="https://drive.google.com/file/d/WHS_01_01/view"><div class="flip-entry-title">WHS-MM-SKF-IK-01-01 IK Penerimaan Coil dan Strip - Rev 06.pdf</div></a></div>
+        $prodSubHtml = <<<'HTML'
+<div class="flip-entry" id="entry-1ORIG000000000000000000000000007"><a href="https://drive.google.com/file/d/1ORIG000000000000000000000000007/view"><div class="flip-entry-title">PDT-PP-SKF-IK-02-07  IK Bongkar Pasang Roll Forming dan Sizing REV01.pdf</div><div class="flip-entry-last-modified"><div>2026-12-23</div></div></a></div>
+<div class="flip-entry" id="entry-1PROD000000000000000000000000041"><a href="https://drive.google.com/file/d/1PROD000000000000000000000000041/view"><div class="flip-entry-title">PRD-PP-SKF-IK-02-41 IK Penanganan Pipa Sambungan Rev 00.pdf</div><div class="flip-entry-last-modified"><div>2026-12-23</div></div></a></div>
 HTML;
 
         Http::fake([
             'https://drive.google.com/embeddedfolderview?id=16Uudl6SUY2v_p8WOCOLH3EUe8ZOtiioR*' => Http::response($rootHtml, 200),
-            'https://drive.google.com/embeddedfolderview?id=FOLDER_PROD*' => Http::response($prodHtml, 200),
-            'https://drive.google.com/embeddedfolderview?id=FOLDER_MTC*' => Http::response($mtcHtml, 200),
-            'https://drive.google.com/embeddedfolderview?id=FOLDER_WHS*' => Http::response($whsHtml, 200),
+            'https://drive.google.com/embeddedfolderview?id=1Aunx99UbW43TA8kuESPMorM6XTsPSbE2*' => Http::response($prodSubHtml, 200),
         ]);
 
+        $id = DB::table('ik_audit_records')->insertGetId([
+            'row_index' => 5,
+            'audit_id' => 'AUD-005',
+            'tanggal_audit_raw' => '23/12/2026 16:41:15',
+            'audit_month' => '2026-12',
+            'area' => 'Tubing Ekspansi',
+            'mesin' => 'Mill 507',
+            'unit_dashboard' => 'Mill 507',
+            'kelompok' => 'Tubing Ekspansi',
+            'jenis_dokumen' => 'Daily Check Sheet',
+            'kategori_utama' => 'Daily Check',
+            'no_dokumen' => 'MTC/PM/23',
+            'nama_dokumen' => 'Check Sheet Pemeliharaan Berkala Mesin Eddy Current',
+            'rev_dok' => '-',
+            'tanggal_dok' => '',
+            'pic' => '-',
+            'lokasi_dokumen' => '-',
+            'status' => 'O',
+            'temuan' => 'Tidak ada ttd',
+            'evidence_url' => '',
+            'evidence_file_id' => '',
+            'keterangan' => '',
+            'auditor' => 'Alfina',
+            'kode' => '',
+            'direvisi' => '',
+            'urutan_cek' => '',
+            'waktu_cek' => '23/12/2026 16:41:15',
+        ]);
+
+        // 1. Subfolder file PRD/PP-SKF/IK/02-41 is discovered & original non-Copy PDT/02-07 is preferred
         $svc = app(DriveIkLibraryService::class);
-        $idx = $svc->buildFileIndex(true);
+        $index = $svc->buildFileIndex(true);
+        $this->assertSame('1ORIG000000000000000000000000007', $svc->matchDocument('PDT/PP-SKF/IK/02-07', $index)['id']);
+        $this->assertSame('1PROD000000000000000000000000041', $svc->matchDocument('PRD/PP-SKF/IK/02-41', $index)['id']);
+        $this->assertCount(2, $svc->getSelectableIkOptions(false, $index));
 
-        // 1. Subfolder files discovered cleanly
-        $this->assertSame(6, $idx['total']);
-        $m16 = $svc->matchDocument('PRD/PP-SKF/IK/02-16', $idx);
-        $this->assertNotNull($m16);
-        $this->assertSame('PROD_02_16', $m16['id']);
-        $this->assertSame('PRODUCTION', $m16['folder_name']);
+        // 2. Edit modal renders editIkPickerBox with Drive IK options
+        $this->get('/temuan')
+            ->assertOk()
+            ->assertSee('editIkPickerBox')
+            ->assertSee('1PROD000000000000000000000000041');
 
-        $m18 = $svc->matchDocument('PRD/PP-SKF/IK/02-18', $idx);
-        $this->assertNotNull($m18);
-        $this->assertSame('PROD_02_18', $m18['id']);
+        // 3. Updating status without changing non-IK no_dokumen succeeds
+        $this->postJson("/temuan/{$id}", [
+            'no_dokumen' => 'MTC/PM/23',
+            'status' => 'O',
+            'temuan' => 'Update temuan',
+        ])->assertOk()->assertJsonPath('record.no_dok', 'MTC/PM/23');
 
-        // 2. Original non-"Copy of" preferred over root "Copy of" duplicate
-        $m07 = $svc->matchDocument('PDT/PP-SKF/IK/02-07', $idx);
-        $this->assertNotNull($m07);
-        $this->assertSame('ORIG_02_07', $m07['id']);
+        // 4. Attempting to set an arbitrary no_dokumen NOT in Drive IK list is rejected with 422
+        $this->postJson("/temuan/{$id}", [
+            'no_dokumen' => 'FAKE/IK/99-99',
+            'status' => 'O',
+            'temuan' => 'Coba nomor bebas',
+        ])->assertStatus(422)->assertJsonPath('ok', false);
 
-        // 3. Cross-department IK-01-01 stays strictly scoped by department (no MTC <-> WHS collision)
-        $mMtc = $svc->matchDocument('MTC/PM-SKF/IK/01-01', $idx);
-        $mWhs = $svc->matchDocument('WHS/MM-SKF/IK/01-01', $idx);
-        $mUnknown = $svc->matchDocument('ENG/PP-SKF/IK/01-01', $idx);
-        $this->assertSame('MTC_01_01', $mMtc['id'] ?? null);
-        $this->assertSame('WHS_01_01', $mWhs['id'] ?? null);
-        $this->assertNull($mUnknown);
+        // 5. Updating no_dokumen to a valid Drive IK item succeeds, persists to ik_audit_edits, and enables Print IK
+        $this->postJson("/temuan/{$id}", [
+            'no_dokumen' => 'PRD/PP-SKF/IK/02-41',
+            'status' => 'O',
+            'temuan' => 'Tautkan ke IK resmi Drive',
+        ])
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('record.no_dok', 'PRD/PP-SKF/IK/02-41')
+            ->assertJsonPath('record.has_ik_file', 'yes')
+            ->assertJsonPath('record.ik_file.id', '1PROD000000000000000000000000041');
+
+        $this->assertDatabaseHas('ik_audit_records', [
+            'id' => $id,
+            'no_dokumen' => 'PRD/PP-SKF/IK/02-41',
+        ]);
+        $this->assertDatabaseHas('ik_audit_edits', [
+            'record_key' => 'AUD-005|5',
+            'no_dokumen' => 'PRD/PP-SKF/IK/02-41',
+        ]);
     }
 }

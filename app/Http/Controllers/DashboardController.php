@@ -72,6 +72,7 @@ class DashboardController extends Controller
         $data['ikDriveFolderUrl'] = $ikIndex['folder_url'];
         $data['ikLibraryTotal'] = $ikIndex['total'];
         $data['ikMatchedCount'] = $matchedCount;
+        $data['ikDriveOptions'] = $this->driveIk->getSelectableIkOptions(false, $ikIndex);
 
         return view('dashboard.temuan', $data);
     }
@@ -121,6 +122,7 @@ class DashboardController extends Controller
     public function temuanUpdate(Request $request, int $id)
     {
         $validated = $request->validate([
+            'no_dokumen' => ['nullable', 'string', 'max:150'],
             'status' => ['required', 'in:V,O,X'],
             'temuan' => ['nullable', 'string', 'max:2000'],
             'keterangan' => ['nullable', 'string', 'max:2000'],
@@ -132,6 +134,36 @@ class DashboardController extends Controller
             'edited_by' => ['nullable', 'string', 'max:120'],
             'evidence_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,gif,pdf', 'max:4096'],
         ]);
+
+        $existing = $this->dashboard->findAuditRecordRaw($id);
+        if (! $existing) {
+            if ($request->expectsJson()) {
+                return response()->json(['ok' => false, 'message' => 'Data temuan tidak ditemukan.'], 404);
+            }
+
+            return back()->with('error', 'Data temuan tidak ditemukan.');
+        }
+
+        // Strict validation: Nomor Dokumen IK can ONLY be changed to an official item listed in the Google Drive IK folder
+        $submittedNoDok = trim((string) ($validated['no_dokumen'] ?? ''));
+        $currentNoDok = trim((string) ($existing->no_dokumen ?? ''));
+        $submittedNorm = $this->driveIk->normalizeCode($submittedNoDok);
+        $currentNorm = $this->driveIk->normalizeCode($currentNoDok);
+
+        if ($submittedNoDok === '' || $submittedNoDok === '—' || $submittedNorm === $currentNorm) {
+            unset($validated['no_dokumen']);
+        } else {
+            $allowedIk = $this->driveIk->findAllowedOptionByNoDok($submittedNoDok);
+            if (! $allowedIk) {
+                $errMsg = 'Nomor Dokumen IK hanya dapat diubah sesuai daftar resmi pada folder Google Drive IK.';
+                if ($request->expectsJson()) {
+                    return response()->json(['ok' => false, 'message' => $errMsg], 422);
+                }
+
+                return back()->with('error', $errMsg);
+            }
+            $validated['no_dokumen'] = $allowedIk['no_dok'];
+        }
 
         if ($request->hasFile('evidence_file')) {
             try {

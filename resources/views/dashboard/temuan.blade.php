@@ -7,6 +7,8 @@
             rows: @js($rows),
             counts: @js($counts),
             formOptions: @js($formOptions),
+            ikDriveOptions: @js($ikDriveOptions ?? []),
+            ikDriveFolderUrl: @js($ikDriveFolderUrl ?? ''),
             autoEditId: @js((int) request()->query('edit', 0)),
             csrfToken: @js(csrf_token()),
          })">
@@ -590,6 +592,99 @@
 
                 {{-- Body Form --}}
                 <form @submit.prevent="saveEdit()" class="p-6 overflow-y-auto spindo-scroll space-y-4">
+                    {{-- Nomor Dokumen IK Picker (Strictly constrained to Google Drive IK Folder List) --}}
+                    <div id="editIkPickerBox" class="rounded-2xl bg-[#F8F9FA] dark:bg-white/[0.03] border border-black/8 dark:border-white/10 p-3.5 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <label class="text-[11px] font-extrabold text-neutral-700 dark:text-neutral-200 uppercase">
+                                Nomor Dokumen IK (List Google Drive IK)
+                            </label>
+                            <a :href="ikDriveFolderUrl || 'https://drive.google.com/drive/folders/16Uudl6SUY2v_p8WOCOLH3EUe8ZOtiioR'"
+                               target="_blank" rel="noopener noreferrer"
+                               class="text-[10.5px] font-bold text-[#ED1B24] hover:underline">
+                                Buka Folder Drive IK (<span x-text="ikDriveOptions.length"></span> dok) ↗
+                            </a>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white dark:bg-[#14161A] border border-black/10 dark:border-white/12 px-3.5 py-2.5">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="font-mono text-xs font-extrabold text-[#ED1B24]" x-text="form.no_dokumen || '—'"></span>
+                                    <template x-if="selectedEditIkOption">
+                                        <span class="px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[9.5px] font-extrabold">
+                                            PDF Drive ✓
+                                        </span>
+                                    </template>
+                                    <template x-if="!selectedEditIkOption">
+                                        <span class="px-1.5 py-0.5 rounded bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[9.5px] font-bold">
+                                            Belum di List Drive IK
+                                        </span>
+                                    </template>
+                                    <template x-if="selectedEditIkOption && selectedEditIkOption.folder">
+                                        <span class="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-white/10 text-neutral-600 dark:text-neutral-300 text-[9.5px] font-bold" x-text="selectedEditIkOption.folder"></span>
+                                    </template>
+                                </div>
+                                <p class="text-[11px] text-neutral-500 truncate mt-0.5"
+                                   x-text="selectedEditIkOption ? selectedEditIkOption.title : 'Hanya dapat diubah dengan memilih Nomor Dokumen resmi dari list Google Drive IK.'"></p>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <button type="button"
+                                    x-show="form.no_dokumen !== editModal.original_no_dok"
+                                    @click="revertEditNoDok()"
+                                    class="px-2.5 py-1.5 rounded-full bg-neutral-100 dark:bg-white/10 text-neutral-600 dark:text-neutral-300 hover:text-[#ED1B24] text-[10.5px] font-bold cursor-pointer transition">
+                                    Batal Ubah
+                                </button>
+                                <button type="button"
+                                    @click="toggleEditIkPicker()"
+                                    class="px-3 py-1.5 rounded-full bg-[#111111] dark:bg-[#ED1B24] hover:opacity-90 text-white text-[11px] font-bold cursor-pointer transition"
+                                    x-text="editIkPicker.open ? 'Tutup List' : 'Pilih No. Dok IK'">
+                                </button>
+                            </div>
+                        </div>
+
+                        <div x-show="editIkPicker.open" x-cloak class="space-y-2 pt-1">
+                            <div class="relative">
+                                <input type="text" x-ref="editIkSearchInput" x-model="editIkPicker.search"
+                                    placeholder="Cari nomor dokumen IK, judul, atau subfolder (mis. 02-18, Welding, QCC, MTC)..."
+                                    class="spindo-input w-full pl-9 rounded-2xl bg-white dark:bg-[#14161A]">
+                                <svg class="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-1">
+                                <button type="button" @click="editIkPicker.folder = ''"
+                                    :class="editIkPicker.folder === '' ? 'bg-[#111111] dark:bg-[#ED1B24] text-white' : 'bg-white dark:bg-white/10 text-neutral-600 dark:text-neutral-300'"
+                                    class="px-2.5 py-1 rounded-full text-[10px] font-bold border border-black/5 dark:border-white/10 cursor-pointer transition">
+                                    Semua (<span x-text="ikDriveOptions.length"></span>)
+                                </button>
+                                <template x-for="fl in editIkFolders" :key="fl">
+                                    <button type="button" @click="editIkPicker.folder = fl"
+                                        :class="editIkPicker.folder === fl ? 'bg-[#111111] dark:bg-[#ED1B24] text-white' : 'bg-white dark:bg-white/10 text-neutral-600 dark:text-neutral-300'"
+                                        class="px-2.5 py-1 rounded-full text-[10px] font-bold border border-black/5 dark:border-white/10 cursor-pointer transition"
+                                        x-text="fl"></button>
+                                </template>
+                            </div>
+
+                            <div class="max-h-48 overflow-y-auto spindo-scroll rounded-xl border border-black/8 dark:border-white/10 bg-white dark:bg-[#14161A] divide-y divide-neutral-100 dark:divide-white/5">
+                                <template x-for="opt in filteredEditIkOptions" :key="opt.id">
+                                    <button type="button" @click="selectEditIkOption(opt)"
+                                        :class="form.no_dokumen === opt.no_dok ? 'bg-red-50 dark:bg-red-950/40' : 'hover:bg-neutral-50 dark:hover:bg-white/[0.04]'"
+                                        class="w-full text-left px-3 py-2 transition flex items-start justify-between gap-2 cursor-pointer">
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-1.5 flex-wrap">
+                                                <span class="font-mono text-[11px] font-extrabold text-[#ED1B24]" x-text="opt.no_dok"></span>
+                                                <span class="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-white/10 text-[9px] font-bold text-neutral-600 dark:text-neutral-300" x-text="opt.folder"></span>
+                                            </div>
+                                            <p class="text-[11px] font-semibold truncate mt-0.5 text-neutral-800 dark:text-neutral-200" x-text="opt.title"></p>
+                                        </div>
+                                        <span class="text-[10px] font-bold text-neutral-400 shrink-0" x-text="opt.rev !== '' ? ('Rev ' + opt.rev) : 'PDF'"></span>
+                                    </button>
+                                </template>
+                                <div x-show="filteredEditIkOptions.length === 0" class="px-3 py-4 text-center text-xs text-neutral-500">
+                                    Tidak ada dokumen IK di Google Drive yang cocok dengan kata kunci tersebut.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div>
                         <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-2">Status Audit</label>
                         <div class="grid grid-cols-3 gap-2">
@@ -742,7 +837,7 @@ async function compressImageIfNeeded(file) {
     });
 }
 
-window.temuanManager = function ({ rows, counts, formOptions, autoEditId, csrfToken }) {
+window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [], ikDriveFolderUrl = '', autoEditId, csrfToken }) {
     const base = window.spindoTable({
         rows,
         searchKeys: ['audit_id','unit','kelompok','no_dok','nama_dok','pic','temuan','keterangan','auditor','lokasi'],
@@ -753,11 +848,14 @@ window.temuanManager = function ({ rows, counts, formOptions, autoEditId, csrfTo
     return Object.defineProperties(base, Object.getOwnPropertyDescriptors({
         counts: { ...counts },
         formOptions,
+        ikDriveOptions,
+        ikDriveFolderUrl,
         csrfToken,
         toast: { show: false, type: 'success', message: '' },
 
         unitPicker: { open: false, search: '' },
         docPicker: { search: '', showAll: false, open: true },
+        editIkPicker: { open: false, search: '', folder: '' },
 
         addModal: {
             open: false,
@@ -795,6 +893,7 @@ window.temuanManager = function ({ rows, counts, formOptions, autoEditId, csrfTo
             id: null,
             unit: '',
             no_dok: '',
+            original_no_dok: '',
             nama_dok: '',
             is_edited: false,
             is_manual: false,
@@ -806,6 +905,7 @@ window.temuanManager = function ({ rows, counts, formOptions, autoEditId, csrfTo
             fileSizeLabel: '',
         },
         form: {
+            no_dokumen: '',
             status: 'O',
             temuan: '',
             keterangan: '',
@@ -815,6 +915,60 @@ window.temuanManager = function ({ rows, counts, formOptions, autoEditId, csrfTo
             lokasi_dokumen: '',
             evidence_url: '',
             edited_by: localStorage.getItem('spindo-ik-editor') || '',
+        },
+
+        get editIkFolders() {
+            const set = new Set();
+            for (const o of (this.ikDriveOptions || [])) {
+                if (o.folder) set.add(o.folder);
+            }
+            return Array.from(set).sort((a, b) => a.localeCompare(b, 'id'));
+        },
+
+        get selectedEditIkOption() {
+            const norm = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+            const target = norm(this.form.no_dokumen);
+            if (!target) return null;
+            return (this.ikDriveOptions || []).find((o) => norm(o.no_dok) === target) || null;
+        },
+
+        get filteredEditIkOptions() {
+            const needle = (this.editIkPicker.search || '').trim().toLowerCase();
+            const fld = this.editIkPicker.folder || '';
+            return (this.ikDriveOptions || [])
+                .filter((o) => (!fld || o.folder === fld))
+                .filter((o) => {
+                    if (!needle) return true;
+                    return (
+                        String(o.no_dok || '').toLowerCase().includes(needle) ||
+                        String(o.title || '').toLowerCase().includes(needle) ||
+                        String(o.folder || '').toLowerCase().includes(needle) ||
+                        String(o.file_name || '').toLowerCase().includes(needle)
+                    );
+                })
+                .slice(0, 120);
+        },
+
+        toggleEditIkPicker() {
+            this.editIkPicker.open = !this.editIkPicker.open;
+            if (this.editIkPicker.open) {
+                this.$nextTick(() => this.$refs.editIkSearchInput?.focus());
+            }
+        },
+
+        selectEditIkOption(opt) {
+            this.form.no_dokumen = opt.no_dok;
+            this.editModal.no_dok = opt.no_dok;
+            if ((!this.form.rev_dok || this.form.rev_dok === '-') && opt.rev !== '') {
+                this.form.rev_dok = String(opt.rev);
+            }
+            this.editIkPicker.open = false;
+            this.editIkPicker.search = '';
+        },
+
+        revertEditNoDok() {
+            this.form.no_dokumen = this.editModal.original_no_dok;
+            this.editModal.no_dok = this.editModal.original_no_dok || '—';
         },
 
         init() {
@@ -1077,6 +1231,8 @@ window.temuanManager = function ({ rows, counts, formOptions, autoEditId, csrfTo
 
         openEdit(row) {
             this.clearFile('edit');
+            const cleanNoDok = (row.no_dok && row.no_dok !== '—') ? String(row.no_dok) : '';
+            this.editIkPicker = { open: false, search: '', folder: '' };
             this.editModal = {
                 open: true,
                 saving: false,
@@ -1084,6 +1240,7 @@ window.temuanManager = function ({ rows, counts, formOptions, autoEditId, csrfTo
                 id: row.id,
                 unit: row.unit + ' • ' + row.kelompok,
                 no_dok: row.no_dok,
+                original_no_dok: cleanNoDok,
                 nama_dok: row.nama_dok,
                 is_edited: Boolean(row.is_edited),
                 is_manual: Boolean(row.is_manual),
@@ -1095,6 +1252,7 @@ window.temuanManager = function ({ rows, counts, formOptions, autoEditId, csrfTo
                 fileSizeLabel: '',
             };
             this.form = {
+                no_dokumen: cleanNoDok,
                 status: ['V', 'O', 'X'].includes(row.status) ? row.status : 'O',
                 temuan: row.temuan || '',
                 keterangan: row.keterangan || '',

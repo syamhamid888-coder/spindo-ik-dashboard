@@ -930,6 +930,24 @@ class IkDashboardService
         return true;
     }
 
+    public function findAuditRecordRaw(int $id): ?object
+    {
+        return DB::table('ik_audit_records')->where('id', $id)->first();
+    }
+
+    private function ensureNoDokumenEditColumn(): void
+    {
+        try {
+            if (Schema::hasTable('ik_audit_edits') && ! Schema::hasColumn('ik_audit_edits', 'no_dokumen')) {
+                Schema::table('ik_audit_edits', function ($table) {
+                    $table->string('no_dokumen', 150)->nullable()->after('row_index');
+                });
+            }
+        } catch (\Throwable) {
+            // Safe no-op if concurrent migration already added it
+        }
+    }
+
     public function updateAuditRecord(int $id, array $payload): ?array
     {
         $rec = DB::table('ik_audit_records')->where('id', $id)->first();
@@ -937,10 +955,15 @@ class IkDashboardService
             return null;
         }
 
+        $this->ensureNoDokumenEditColumn();
+
         $status = strtoupper(trim((string) ($payload['status'] ?? $rec->status)));
         if (! in_array($status, ['V', 'O', 'X', ''], true)) {
             $status = $rec->status;
         }
+
+        $hasNoDokChange = array_key_exists('no_dokumen', $payload) && trim((string) $payload['no_dokumen']) !== '';
+        $noDokumen = $hasNoDokChange ? trim((string) $payload['no_dokumen']) : trim((string) ($rec->no_dokumen ?? ''));
 
         $temuan = trim((string) ($payload['temuan'] ?? ''));
         $keterangan = trim((string) ($payload['keterangan'] ?? ''));
@@ -957,10 +980,10 @@ class IkDashboardService
         $now = now();
 
         DB::transaction(function () use (
-            $id, $rec, $recordKey, $status, $temuan, $keterangan, $lokasi, $pic, $rev,
+            $id, $rec, $recordKey, $noDokumen, $hasNoDokChange, $status, $temuan, $keterangan, $lokasi, $pic, $rev,
             $auditor, $evidenceUrl, $evidenceFileId, $direvisi, $editedBy, $now
         ) {
-            DB::table('ik_audit_records')->where('id', $id)->update([
+            $recordUpdate = [
                 'status' => $status,
                 'temuan' => $temuan,
                 'keterangan' => $keterangan,
@@ -972,10 +995,20 @@ class IkDashboardService
                 'evidence_file_id' => $evidenceFileId,
                 'direvisi' => $direvisi,
                 'updated_at' => $now,
-            ]);
+            ];
+            if ($hasNoDokChange) {
+                $recordUpdate['no_dokumen'] = $noDokumen;
+            }
+
+            DB::table('ik_audit_records')->where('id', $id)->update($recordUpdate);
 
             if (((int) $rec->row_index) < 0 && Schema::hasTable('ik_manual_audits')) {
-                DB::table('ik_manual_audits')->where('id', abs((int) $rec->row_index))->update([
+                DB::table('ik_manual_audits')->where('id', abs((int) $rec->row_index))->update($recordUpdate);
+            } elseif (Schema::hasTable('ik_audit_edits')) {
+                $existingEdit = DB::table('ik_audit_edits')->where('record_key', $recordKey)->first();
+                $editRow = [
+                    'audit_id' => $rec->audit_id,
+                    'row_index' => (int) $rec->row_index,
                     'status' => $status,
                     'temuan' => $temuan,
                     'keterangan' => $keterangan,
@@ -986,34 +1019,24 @@ class IkDashboardService
                     'evidence_url' => $evidenceUrl,
                     'evidence_file_id' => $evidenceFileId,
                     'direvisi' => $direvisi,
+                    'edited_by' => $editedBy,
                     'updated_at' => $now,
-                ]);
-            } elseif (Schema::hasTable('ik_audit_edits')) {
+                    'created_at' => $existingEdit?->created_at ?? $now,
+                ];
+                if (Schema::hasColumn('ik_audit_edits', 'no_dokumen')) {
+                    $editRow['no_dokumen'] = $hasNoDokChange ? $noDokumen : ($existingEdit->no_dokumen ?? null);
+                }
+
                 DB::table('ik_audit_edits')->updateOrInsert(
                     ['record_key' => $recordKey],
-                    [
-                        'audit_id' => $rec->audit_id,
-                        'row_index' => (int) $rec->row_index,
-                        'status' => $status,
-                        'temuan' => $temuan,
-                        'keterangan' => $keterangan,
-                        'lokasi_dokumen' => $lokasi,
-                        'pic' => $pic,
-                        'rev_dok' => $rev,
-                        'auditor' => $auditor,
-                        'evidence_url' => $evidenceUrl,
-                        'evidence_file_id' => $evidenceFileId,
-                        'direvisi' => $direvisi,
-                        'edited_by' => $editedBy,
-                        'updated_at' => $now,
-                        'created_at' => $now,
-                    ]
+                    $editRow
                 );
             }
         });
 
         return [
             'id' => $id,
+            'no_dok' => $noDokumen !== '' ? $noDokumen : '—',
             'status' => $status ?: '-',
             'status_raw' => $status,
             'temuan' => $temuan,

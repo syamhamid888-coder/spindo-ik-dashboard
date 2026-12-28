@@ -364,22 +364,26 @@ class IkSyncService
                 if (\Illuminate\Support\Facades\Schema::hasTable('ik_audit_edits')) {
                     $edits = DB::table('ik_audit_edits')->get();
                     foreach ($edits as $e) {
+                        $patch = [
+                            'status' => $e->status,
+                            'temuan' => $e->temuan,
+                            'keterangan' => $e->keterangan,
+                            'lokasi_dokumen' => $e->lokasi_dokumen,
+                            'pic' => $e->pic,
+                            'rev_dok' => $e->rev_dok,
+                            'auditor' => $e->auditor,
+                            'evidence_url' => $e->evidence_url,
+                            'evidence_file_id' => $e->evidence_file_id,
+                            'direvisi' => $e->direvisi,
+                            'updated_at' => $e->updated_at,
+                        ];
+                        if (! empty($e->no_dokumen)) {
+                            $patch['no_dokumen'] = $e->no_dokumen;
+                        }
                         DB::table('ik_audit_records')
                             ->where('audit_id', $e->audit_id)
                             ->where('row_index', $e->row_index)
-                            ->update([
-                                'status' => $e->status,
-                                'temuan' => $e->temuan,
-                                'keterangan' => $e->keterangan,
-                                'lokasi_dokumen' => $e->lokasi_dokumen,
-                                'pic' => $e->pic,
-                                'rev_dok' => $e->rev_dok,
-                                'auditor' => $e->auditor,
-                                'evidence_url' => $e->evidence_url,
-                                'evidence_file_id' => $e->evidence_file_id,
-                                'direvisi' => $e->direvisi,
-                                'updated_at' => $e->updated_at,
-                            ]);
+                            ->update($patch);
                     }
                 }
             });
