@@ -483,15 +483,6 @@
                                                 <span class="font-mono text-[11px] font-bold text-[#ED1B24]" x-text="doc.no_dok || '—'"></span>
                                                 <span class="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-white/10 text-[9px] font-bold text-neutral-700 dark:text-neutral-200" x-text="doc.jenis"></span>
                                                 <span class="text-[10px] text-neutral-500" x-text="doc.mesin || doc.unit"></span>
-                                                <template x-if="doc.latest_status">
-                                                    <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold"
-                                                          :class="doc.latest_status === 'V'
-                                                              ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
-                                                              : (doc.latest_status === 'O'
-                                                                  ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
-                                                                  : 'bg-red-50 dark:bg-red-950/60 text-[#ED1B24] dark:text-red-300')"
-                                                          x-text="'Master: ' + (doc.latest_status === 'V' ? 'V • Sesuai' : (doc.latest_status === 'O' ? 'O • Temuan' : 'X • Tidak Ada'))"></span>
-                                                </template>
                                             </div>
                                             <p class="text-xs font-semibold text-neutral-900 dark:text-white mt-0.5 leading-snug" x-text="doc.nama_dok"></p>
                                         </div>
