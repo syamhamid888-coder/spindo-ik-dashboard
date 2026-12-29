@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>@yield('title', 'Overview') — SPINDO Dashboard IK &amp; Audit Tubing</title>
+    <title>@yield('title', 'Overview') — SPINDO Temuan Audit Internal</title>
     <link rel="icon" type="image/png" href="/images/spindo-icon.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -40,7 +40,7 @@
                     <img src="/images/spindo-logo.png" alt="SPINDO" class="h-6 w-auto dark:hidden">
                     <img src="/images/spindo-logo-dark.png" alt="SPINDO" class="h-6 w-auto hidden dark:block">
                     <span class="hidden sm:inline-block h-4 w-px bg-neutral-200 dark:bg-white/15"></span>
-                    <span class="hidden sm:inline text-xs font-extrabold tracking-tight text-neutral-800 dark:text-neutral-100">Tubing IK</span>
+                    <span class="hidden sm:inline text-xs font-extrabold tracking-tight text-neutral-800 dark:text-neutral-100 whitespace-nowrap">Temuan Audit Internal</span>
                 </a>
 
                 {{-- Center Floating Pill Navigation --}}

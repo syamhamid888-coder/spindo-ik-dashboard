@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Overview Dashboard Tubing IK')
+@section('title', 'Overview Temuan Audit Internal')
 
 @section('content')
     {{-- Top Title & Filter Pill Row --}}
