@@ -413,13 +413,13 @@
                         </div>
                         <div>
                             <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-1.5">Unit / Area (Semua Mesin) *</label>
-                            <select x-model="addForm.unit_key" @change="onUnitChange()" required class="spindo-input w-full rounded-2xl font-semibold cursor-pointer">
+                            <select id="addUnitSelect" x-model="addForm.unit_key" @change="onUnitChange()" required class="spindo-input w-full rounded-2xl font-semibold cursor-pointer">
                                 <option value="">— Pilih Mesin / Unit —</option>
                                 @foreach ($formOptions['allUnitsGrouped'] as $kel => $uList)
                                     <optgroup label="{{ $kel }}">
                                         @foreach ($uList as $uItem)
                                             <option value="{{ $uItem['kelompok'] }}||{{ $uItem['unit'] }}||{{ $uItem['mesin'] }}">
-                                                {{ $uItem['unit'] }} ({{ $uItem['kelompok'] }})
+                                                {{ $uItem['label'] ?? $uItem['unit'] }} ({{ $uItem['kelompok'] }})
                                             </option>
                                         @endforeach
                                     </optgroup>
@@ -428,46 +428,107 @@
                         </div>
                     </div>
 
-                    {{-- Row 2: Searchable IK / Master Document Picker --}}
-                    <div class="rounded-2xl bg-[#F8F9FA] dark:bg-white/[0.03] border border-black/8 dark:border-white/10 p-3.5 space-y-2.5">
+                    {{-- Row 2: Strict Unit-Matched Master IK Picker with Per-IK Status Audit Pills --}}
+                    <div id="addMasterIkListBox" class="rounded-2xl bg-[#F8F9FA] dark:bg-white/[0.03] border border-black/8 dark:border-white/10 p-3.5 space-y-2.5">
                         <div class="flex flex-wrap items-center justify-between gap-2">
-                            <label class="text-[11px] font-extrabold text-neutral-700 dark:text-neutral-200 uppercase">
-                                Pilih Dokumen IK / Check Sheet dari List *
-                            </label>
-                            <div class="flex items-center gap-2 text-[11px]">
-                                <label class="inline-flex items-center gap-1.5 cursor-pointer font-semibold text-neutral-600 dark:text-neutral-300">
-                                    <input type="checkbox" x-model="docPicker.showAll" class="accent-[#ED1B24] rounded">
-                                    <span>Tampilkan Semua IK (<span x-text="formOptions.masterDocs.length"></span>)</span>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <label class="text-[11px] font-extrabold text-neutral-700 dark:text-neutral-200 uppercase">
+                                    List IK Sheet Master
                                 </label>
+                                <span x-show="addForm.unit_dashboard" x-cloak
+                                      class="px-2 py-0.5 rounded-full bg-red-50 dark:bg-red-950/60 text-[#ED1B24] dark:text-red-300 text-[10px] font-extrabold"
+                                      x-text="(addForm.mesin || addForm.unit_dashboard) + ' • ' + unitMasterDocs.length + ' Dokumen'"></span>
+                                <span x-show="!addForm.unit_dashboard"
+                                      class="px-2 py-0.5 rounded-full bg-neutral-200/80 dark:bg-white/10 text-neutral-600 dark:text-neutral-300 text-[10px] font-bold">
+                                    Pilih Mesin / Unit terlebih dahulu
+                                </span>
+                            </div>
+
+                            <div x-show="selectedIkBatchCount > 0" x-cloak class="flex items-center gap-1.5 flex-wrap text-[10px]">
+                                <span class="px-2 py-0.5 rounded-full bg-[#111111] dark:bg-white text-white dark:text-[#111111] font-extrabold"
+                                      x-text="selectedIkBatchCount + ' IK diberi status'"></span>
+                                <span x-show="selectedIkStatusSummary.o > 0" class="px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold" x-text="'O: ' + selectedIkStatusSummary.o"></span>
+                                <span x-show="selectedIkStatusSummary.x > 0" class="px-1.5 py-0.5 rounded-full bg-red-100 text-[#ED1B24] font-bold" x-text="'X: ' + selectedIkStatusSummary.x"></span>
+                                <span x-show="selectedIkStatusSummary.v > 0" class="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold" x-text="'V: ' + selectedIkStatusSummary.v"></span>
+                                <button type="button" @click="clearBatchStatusSelection()" class="text-[#ED1B24] hover:underline font-bold cursor-pointer ml-1">Reset</button>
                             </div>
                         </div>
 
-                        <div class="relative">
+                        <div class="relative" x-show="addForm.unit_dashboard" x-cloak>
                             <input type="text" x-model="docPicker.search" @focus="docPicker.open = true"
-                                placeholder="Ketik No Dokumen atau Nama IK untuk mencari (mis. 02-15, Welding, Daily Check)..."
+                                placeholder="Cari No Dokumen atau Nama IK di unit ini (mis. 02-15, Welding, Daily Check)..."
                                 class="spindo-input w-full pl-9 rounded-2xl bg-white dark:bg-[#14161A]">
                             <svg class="w-4 h-4 text-neutral-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
                         </div>
 
-                        {{-- Filtered Master Document List --}}
-                        <div class="max-h-44 overflow-y-auto spindo-scroll rounded-xl border border-black/8 dark:border-white/10 bg-white dark:bg-[#14161A] divide-y divide-neutral-100 dark:divide-white/5">
+                        {{-- Empty Prompt before picking a Unit / Mesin --}}
+                        <div x-show="!addForm.unit_dashboard"
+                             class="rounded-xl border border-dashed border-black/12 dark:border-white/15 bg-white dark:bg-[#14161A] px-4 py-6 text-center">
+                            <p class="text-xs font-bold text-neutral-700 dark:text-neutral-200">Belum ada Mesin / Unit yang dipilih</p>
+                            <p class="text-[11px] text-neutral-500 mt-1">Pilih <strong>Unit / Area (Semua Mesin)</strong> di atas untuk menampilkan daftar IK resmi sesuai sheet <strong>Master</strong> beserta status masing-masing IK.</p>
+                        </div>
+
+                        {{-- Filtered Master Document List (Strictly matching chosen Unit/Mesin) --}}
+                        <div x-show="addForm.unit_dashboard" x-cloak
+                             class="max-h-64 overflow-y-auto spindo-scroll rounded-xl border border-black/8 dark:border-white/10 bg-white dark:bg-[#14161A] divide-y divide-neutral-100 dark:divide-white/5">
                             <template x-for="doc in filteredMasterDocs" :key="doc.id">
-                                <button type="button" @click="selectMasterDoc(doc)"
-                                    :class="addForm.selected_doc_id === doc.id ? 'bg-red-50 dark:bg-red-950/40' : 'hover:bg-neutral-50 dark:hover:bg-white/[0.04]'"
-                                    class="w-full text-left px-3 py-2 transition flex items-start justify-between gap-2 cursor-pointer">
-                                    <div class="min-w-0">
-                                        <div class="flex items-center gap-1.5 flex-wrap">
-                                            <span class="font-mono text-[11px] font-bold text-[#ED1B24]" x-text="doc.no_dok || '—'"></span>
-                                            <span class="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-white/10 text-[9px] font-bold" x-text="doc.jenis"></span>
-                                            <span class="text-[10px] text-neutral-500" x-text="doc.unit"></span>
+                                <div :class="addForm.selected_doc_id === doc.id
+                                        ? 'bg-red-50/70 dark:bg-red-950/35'
+                                        : (docStatusMap[doc.id] ? 'bg-neutral-50/80 dark:bg-white/[0.03]' : 'hover:bg-neutral-50/70 dark:hover:bg-white/[0.03]')"
+                                     class="px-3 py-2.5 transition space-y-2">
+                                    {{-- Top Info (click to focus doc details) --}}
+                                    <div @click="selectMasterDoc(doc)" class="flex items-start justify-between gap-2 cursor-pointer">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex items-center gap-1.5 flex-wrap">
+                                                <span class="font-mono text-[11px] font-bold text-[#ED1B24]" x-text="doc.no_dok || '—'"></span>
+                                                <span class="px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-white/10 text-[9px] font-bold text-neutral-700 dark:text-neutral-200" x-text="doc.jenis"></span>
+                                                <span class="text-[10px] text-neutral-500" x-text="doc.mesin || doc.unit"></span>
+                                                <template x-if="doc.latest_status">
+                                                    <span class="px-1.5 py-0.5 rounded-full text-[9px] font-extrabold"
+                                                          :class="doc.latest_status === 'V'
+                                                              ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                                              : (doc.latest_status === 'O'
+                                                                  ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
+                                                                  : 'bg-red-50 dark:bg-red-950/60 text-[#ED1B24] dark:text-red-300')"
+                                                          x-text="'Master: ' + (doc.latest_status === 'V' ? 'V • Sesuai' : (doc.latest_status === 'O' ? 'O • Temuan' : 'X • Tidak Ada'))"></span>
+                                                </template>
+                                            </div>
+                                            <p class="text-xs font-semibold text-neutral-900 dark:text-white mt-0.5 leading-snug" x-text="doc.nama_dok"></p>
                                         </div>
-                                        <p class="text-xs font-semibold truncate mt-0.5" x-text="doc.nama_dok"></p>
+                                        <span class="text-[10px] font-bold text-neutral-400 shrink-0" x-text="'Rev ' + (doc.rev || '-')"></span>
                                     </div>
-                                    <span class="text-[10px] font-bold text-neutral-400 shrink-0" x-text="'Rev ' + (doc.rev || '-')"></span>
-                                </button>
+
+                                    {{-- Per-IK Status Audit Selector Pills (O • Temuan / Revisi | X • Tidak Ada | V • Sesuai) --}}
+                                    <div class="grid grid-cols-3 gap-1.5">
+                                        <button type="button"
+                                                @click.stop="setDocStatus(doc, 'O')"
+                                                :class="docStatusMap[doc.id] === 'O'
+                                                    ? 'bg-amber-500 text-white border-amber-500 shadow-xs'
+                                                    : 'bg-[#F8F9FA] dark:bg-white/5 border-black/8 dark:border-white/10 text-neutral-700 dark:text-neutral-300 hover:border-amber-400'"
+                                                class="py-1.5 px-2 rounded-full border text-[10.5px] font-extrabold transition cursor-pointer">
+                                            O • Temuan / Revisi
+                                        </button>
+                                        <button type="button"
+                                                @click.stop="setDocStatus(doc, 'X')"
+                                                :class="docStatusMap[doc.id] === 'X'
+                                                    ? 'bg-[#ED1B24] text-white border-[#ED1B24] shadow-xs'
+                                                    : 'bg-[#F8F9FA] dark:bg-white/5 border-black/8 dark:border-white/10 text-neutral-700 dark:text-neutral-300 hover:border-red-400'"
+                                                class="py-1.5 px-2 rounded-full border text-[10.5px] font-extrabold transition cursor-pointer">
+                                            X • Tidak Ada
+                                        </button>
+                                        <button type="button"
+                                                @click.stop="setDocStatus(doc, 'V')"
+                                                :class="docStatusMap[doc.id] === 'V'
+                                                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
+                                                    : 'bg-[#F8F9FA] dark:bg-white/5 border-black/8 dark:border-white/10 text-neutral-700 dark:text-neutral-300 hover:border-emerald-400'"
+                                                class="py-1.5 px-2 rounded-full border text-[10.5px] font-extrabold transition cursor-pointer">
+                                            V • Sesuai
+                                        </button>
+                                    </div>
+                                </div>
                             </template>
-                            <div x-show="filteredMasterDocs.length === 0" class="px-3 py-4 text-center text-xs text-neutral-500">
-                                Tidak ada dokumen cocok. Centang "Tampilkan Semua IK" atau isi manual di bawah.
+                            <div x-show="filteredMasterDocs.length === 0" class="px-3 py-5 text-center text-xs text-neutral-500">
+                                Tidak ada dokumen IK pada sheet Master yang cocok untuk unit ini.
                             </div>
                         </div>
 
@@ -479,7 +540,7 @@
                             </div>
                             <div class="sm:col-span-5">
                                 <label class="block text-[10px] font-bold text-neutral-500 uppercase mb-1">Nama Dokumen *</label>
-                                <input type="text" x-model="addForm.nama_dokumen" required placeholder="Nama IK / Dokumen" class="spindo-input w-full rounded-xl bg-white dark:bg-[#14161A]">
+                                <input type="text" x-model="addForm.nama_dokumen" :required="selectedIkBatchCount === 0" placeholder="Nama IK / Dokumen" class="spindo-input w-full rounded-xl bg-white dark:bg-[#14161A]">
                             </div>
                             <div class="sm:col-span-3">
                                 <label class="block text-[10px] font-bold text-neutral-500 uppercase mb-1">Jenis &amp; Rev</label>
@@ -497,21 +558,21 @@
                         </div>
                     </div>
 
-                    {{-- Row 3: Status Pill Selector --}}
+                    {{-- Row 3: Status Pill Selector (synced with active IK row) --}}
                     <div>
-                        <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-2">Status Audit *</label>
+                        <label class="block text-[11px] font-bold text-neutral-500 uppercase mb-2">Status Audit (IK Aktif) *</label>
                         <div class="grid grid-cols-3 gap-2">
-                            <button type="button" @click="addForm.status = 'O'"
+                            <button type="button" @click="setActiveAddStatus('O')"
                                 :class="addForm.status === 'O' ? 'bg-amber-500 text-white border-amber-500 shadow-sm' : 'bg-[#F8F9FA] dark:bg-white/5 border-black/8 dark:border-white/10 text-neutral-700 dark:text-neutral-300'"
                                 class="py-2.5 px-3 rounded-2xl border text-xs font-extrabold transition cursor-pointer">
                                 O • Temuan / Revisi
                             </button>
-                            <button type="button" @click="addForm.status = 'X'"
+                            <button type="button" @click="setActiveAddStatus('X')"
                                 :class="addForm.status === 'X' ? 'bg-[#ED1B24] text-white border-[#ED1B24] shadow-sm' : 'bg-[#F8F9FA] dark:bg-white/5 border-black/8 dark:border-white/10 text-neutral-700 dark:text-neutral-300'"
                                 class="py-2.5 px-3 rounded-2xl border text-xs font-extrabold transition cursor-pointer">
                                 X • Tidak Ada
                             </button>
-                            <button type="button" @click="addForm.status = 'V'"
+                            <button type="button" @click="setActiveAddStatus('V')"
                                 :class="addForm.status === 'V' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-[#F8F9FA] dark:bg-white/5 border-black/8 dark:border-white/10 text-neutral-700 dark:text-neutral-300'"
                                 class="py-2.5 px-3 rounded-2xl border text-xs font-extrabold transition cursor-pointer">
                                 V • Sesuai
@@ -586,7 +647,7 @@
                         <button type="button" @click="closeAdd()" class="px-4 py-2 rounded-full bg-neutral-100 dark:bg-white/10 text-xs font-bold hover:bg-neutral-200 dark:hover:bg-white/20 transition cursor-pointer">Batal</button>
                         <button type="submit" :disabled="addModal.saving"
                             class="px-5 py-2 rounded-full spindo-red-gradient text-white text-xs font-extrabold shadow-sm hover:opacity-95 disabled:opacity-60 transition cursor-pointer">
-                            <span x-text="addModal.saving ? 'Mengupload & Menyimpan...' : 'Simpan Temuan Baru'"></span>
+                            <span x-text="addModal.saving ? 'Mengupload & Menyimpan...' : (selectedIkBatchCount > 1 ? ('Simpan ' + selectedIkBatchCount + ' Status IK') : 'Simpan Temuan Baru')"></span>
                         </button>
                     </div>
                 </form>
@@ -875,7 +936,8 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
         toast: { show: false, type: 'success', message: '' },
 
         unitPicker: { open: false, search: '' },
-        docPicker: { search: '', showAll: false, open: true },
+        docPicker: { search: '', open: true },
+        docStatusMap: {},
         editIkPicker: { open: false, search: '', folder: '' },
 
         addModal: {
@@ -1091,27 +1153,72 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
             }
         },
 
-        get filteredMasterDocs() {
-            const needle = (this.docPicker.search || '').trim().toLowerCase();
-            const selUnit = (this.addForm.unit_dashboard || '').toLowerCase();
-            let list = this.formOptions.masterDocs || [];
-
-            if (!this.docPicker.showAll && selUnit) {
-                const unitMatches = list.filter(d => String(d.unit || '').toLowerCase() === selUnit);
-                if (unitMatches.length > 0) {
-                    list = unitMatches;
+        get unitMasterDocs() {
+            const selUnit = (this.addForm.unit_dashboard || '').trim().toLowerCase();
+            const selMesin = (this.addForm.mesin || '').trim().toLowerCase();
+            if (!selUnit && !selMesin) {
+                return [];
+            }
+            const list = this.formOptions.masterDocs || [];
+            // Strict match against selected Mesin (Col B in sheet Master) first, then Unit Dashboard
+            if (selMesin) {
+                const exactMesin = list.filter((d) => String(d.mesin || '').trim().toLowerCase() === selMesin);
+                if (exactMesin.length > 0) {
+                    return exactMesin;
                 }
             }
+            return list.filter((d) => String(d.unit || '').trim().toLowerCase() === selUnit);
+        },
 
+        get filteredMasterDocs() {
+            const needle = (this.docPicker.search || '').trim().toLowerCase();
+            let list = this.unitMasterDocs;
             if (needle) {
-                list = list.filter(d =>
+                list = list.filter((d) =>
                     String(d.no_dok || '').toLowerCase().includes(needle) ||
                     String(d.nama_dok || '').toLowerCase().includes(needle) ||
                     String(d.jenis || '').toLowerCase().includes(needle) ||
-                    String(d.unit || '').toLowerCase().includes(needle)
+                    String(d.mesin || d.unit || '').toLowerCase().includes(needle)
                 );
             }
-            return list.slice(0, 80);
+            return list;
+        },
+
+        get selectedIkBatchCount() {
+            return Object.values(this.docStatusMap || {}).filter((s) => ['O', 'X', 'V'].includes(s)).length;
+        },
+
+        get selectedIkStatusSummary() {
+            const sum = { o: 0, x: 0, v: 0 };
+            Object.values(this.docStatusMap || {}).forEach((s) => {
+                if (s === 'O') sum.o++;
+                else if (s === 'X') sum.x++;
+                else if (s === 'V') sum.v++;
+            });
+            return sum;
+        },
+
+        setDocStatus(doc, status) {
+            const next = { ...(this.docStatusMap || {}) };
+            if (next[doc.id] === status) {
+                delete next[doc.id];
+                this.docStatusMap = next;
+                return;
+            }
+            next[doc.id] = status;
+            this.docStatusMap = next;
+            this.selectMasterDoc(doc, status);
+        },
+
+        setActiveAddStatus(status) {
+            this.addForm.status = status;
+            if (this.addForm.selected_doc_id) {
+                this.docStatusMap = { ...(this.docStatusMap || {}), [this.addForm.selected_doc_id]: status };
+            }
+        },
+
+        clearBatchStatusSelection() {
+            this.docStatusMap = {};
         },
 
         showToast(message, type = 'success') {
@@ -1122,7 +1229,7 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
         openAdd() {
             this.clearFile('add');
             this.docPicker.search = '';
-            this.docPicker.showAll = false;
+            this.docStatusMap = {};
             this.addModal.error = '';
             this.addModal.saving = false;
             const now = new Date();
@@ -1201,25 +1308,29 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
             this.addForm.kelompok = parts[0] || '';
             this.addForm.unit_dashboard = parts[1] || '';
             this.addForm.mesin = parts[2] || parts[1] || '';
+            this.docPicker.search = '';
+            this.docStatusMap = {};
+            this.addForm.selected_doc_id = null;
+            this.addForm.no_dokumen = '';
+            this.addForm.nama_dokumen = '';
+            this.addForm.rev_dok = '';
         },
 
-        selectMasterDoc(doc) {
+        selectMasterDoc(doc, forcedStatus = null) {
             this.addForm.selected_doc_id = doc.id;
             this.addForm.no_dokumen = doc.no_dok || '';
             this.addForm.nama_dokumen = doc.nama_dok || '';
             this.addForm.jenis_dokumen = doc.jenis || 'Instruksi Kerja';
-            this.addForm.rev_dok = doc.rev || '';
+            this.addForm.rev_dok = doc.rev && doc.rev !== '-' ? doc.rev : '';
+            if (forcedStatus && ['O', 'X', 'V'].includes(forcedStatus)) {
+                this.addForm.status = forcedStatus;
+            } else if (this.docStatusMap[doc.id]) {
+                this.addForm.status = this.docStatusMap[doc.id];
+            } else if (doc.latest_status && ['O', 'X', 'V'].includes(doc.latest_status)) {
+                this.addForm.status = doc.latest_status;
+            }
             if (doc.pic && doc.pic !== '-') this.addForm.pic = doc.pic;
             if (doc.lokasi && doc.lokasi !== '-') this.addForm.lokasi_dokumen = doc.lokasi;
-            // If user hasn't picked unit yet, auto-pick the document's unit
-            if (!this.addForm.unit_dashboard && doc.unit && doc.kelompok) {
-                const groups = this.formOptions.allUnitsGrouped || {};
-                const match = (groups[doc.kelompok] || []).find(u => u.unit === doc.unit);
-                if (match) {
-                    this.addForm.unit_key = `${match.kelompok}||${match.unit}||${match.mesin}`;
-                    this.onUnitChange();
-                }
-            }
         },
 
         async handleFileSelect(event, target) {
@@ -1249,8 +1360,10 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
                 this.addModal.error = 'Silakan pilih Unit / Mesin terlebih dahulu.';
                 return;
             }
-            if (!this.addForm.nama_dokumen.trim()) {
-                this.addModal.error = 'Silakan pilih atau isi Nama Dokumen IK.';
+            const batchEntries = Object.entries(this.docStatusMap || {})
+                .filter(([, st]) => ['O', 'X', 'V'].includes(st));
+            if (batchEntries.length === 0 && !this.addForm.nama_dokumen.trim()) {
+                this.addModal.error = 'Silakan pilih minimal satu Dokumen IK dari list Master atau isi Nama Dokumen.';
                 return;
             }
             this.addModal.saving = true;
@@ -1267,6 +1380,28 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
                         fd.append(k, String(v));
                     }
                 });
+
+                if (batchEntries.length > 1) {
+                    const docsById = new Map((this.unitMasterDocs || []).map((d) => [String(d.id), d]));
+                    const itemsPayload = batchEntries.map(([docId, st]) => {
+                        const doc = docsById.get(String(docId));
+                        const isPrimary = String(docId) === String(this.addForm.selected_doc_id);
+                        return {
+                            no_dokumen: isPrimary ? (this.addForm.no_dokumen || doc?.no_dok || '') : (doc?.no_dok || ''),
+                            nama_dokumen: isPrimary ? (this.addForm.nama_dokumen || doc?.nama_dok || '') : (doc?.nama_dok || ''),
+                            jenis_dokumen: isPrimary ? (this.addForm.jenis_dokumen || doc?.jenis || 'Instruksi Kerja') : (doc?.jenis || 'Instruksi Kerja'),
+                            rev_dok: isPrimary ? (this.addForm.rev_dok || (doc?.rev !== '-' ? doc?.rev : '')) : (doc?.rev && doc.rev !== '-' ? doc.rev : ''),
+                            status: st,
+                            pic: isPrimary ? (this.addForm.pic || (doc?.pic !== '-' ? doc?.pic : '')) : (doc?.pic && doc.pic !== '-' ? doc.pic : ''),
+                            lokasi_dokumen: isPrimary ? (this.addForm.lokasi_dokumen || (doc?.lokasi !== '-' ? doc?.lokasi : '')) : (doc?.lokasi && doc.lokasi !== '-' ? doc.lokasi : ''),
+                            temuan: isPrimary ? (this.addForm.temuan || '') : '',
+                            keterangan: isPrimary ? (this.addForm.keterangan || '') : '',
+                            is_primary: isPrimary,
+                        };
+                    }).filter((it) => it.nama_dokumen.trim() !== '');
+                    fd.append('items_json', JSON.stringify(itemsPayload));
+                }
+
                 if (this.addModal.file) {
                     fd.append('evidence_file', this.addModal.file, this.addModal.file.name);
                 }
@@ -1285,10 +1420,15 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
                     return;
                 }
 
-                this.rows.unshift(data.record);
+                const createdList = Array.isArray(data.records) && data.records.length ? data.records : [data.record];
+                for (const rec of [...createdList].reverse()) {
+                    if (!rec) continue;
+                    this.rows.unshift(rec);
+                    this.adjustCounts('', rec.status_raw, false, Boolean(rec.evidence_url));
+                }
                 this.page = 1;
-                this.adjustCounts('', data.record.status_raw, false, Boolean(data.record.evidence_url));
                 this.clearFile('add');
+                this.docStatusMap = {};
                 this.addModal.open = false;
                 this.showToast(data.message || 'Temuan baru berhasil ditambahkan.', 'success');
             } catch (err) {

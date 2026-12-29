@@ -256,4 +256,127 @@ HTML;
         $this->assertNotNull($created);
         $this->assertStringStartsWith('15/04/2026 ', $created->tanggal_audit_raw);
     }
+
+    public function test_unit_filtered_master_ik_list_with_per_ik_status_and_batch_store(): void
+    {
+        Http::fake([
+            'https://drive.google.com/embeddedfolderview*' => Http::response('', 200),
+        ]);
+
+        DB::table('ik_kelompok_units')->insert([
+            ['kelompok' => 'Tubing Ekspansi', 'unit_dashboard' => 'Mill 507', 'mesin_master' => 'Mill 507', 'sort_order' => 1],
+            ['kelompok' => 'Quality', 'unit_dashboard' => 'Quality', 'mesin_master' => 'Laboratorium', 'sort_order' => 2],
+            ['kelompok' => 'Quality', 'unit_dashboard' => 'Quality', 'mesin_master' => 'Hydro 501', 'sort_order' => 3],
+        ]);
+
+        DB::table('ik_master_documents')->insert([
+            [
+                'kelompok' => 'Tubing Ekspansi',
+                'unit_dashboard' => 'Mill 507',
+                'mesin' => 'Mill 507',
+                'jenis_dokumen' => 'Instruksi Kerja',
+                'kategori_utama' => 'Dokumen Kerja',
+                'no_dokumen' => 'PRD/PP-SKF/IK/02-15',
+                'nama_dokumen' => 'Welding',
+                'rev' => '1| V',
+                'tanggal_dok' => '2026-01-01',
+                'pic' => 'Dwi Budi',
+                'lokasi_dok' => 'Panel Welding',
+                'keterangan' => '',
+            ],
+            [
+                'kelompok' => 'Tubing Ekspansi',
+                'unit_dashboard' => 'Mill 507',
+                'mesin' => 'Mill 507',
+                'jenis_dokumen' => 'Instruksi Kerja',
+                'kategori_utama' => 'Dokumen Kerja',
+                'no_dokumen' => 'PRD/PP-SKF/IK/02-16',
+                'nama_dokumen' => 'Cooling Section',
+                'rev' => '0| O',
+                'tanggal_dok' => '2026-01-01',
+                'pic' => 'Dwi Budi',
+                'lokasi_dok' => '-',
+                'keterangan' => '',
+            ],
+            [
+                'kelompok' => 'Quality',
+                'unit_dashboard' => 'Quality',
+                'mesin' => 'Laboratorium',
+                'jenis_dokumen' => 'Form / Dok lain-lain',
+                'kategori_utama' => 'Dokumen Kerja',
+                'no_dokumen' => '-',
+                'nama_dokumen' => 'Company Objectives',
+                'rev' => '-',
+                'tanggal_dok' => '',
+                'pic' => 'Annisa Y',
+                'lokasi_dok' => '-',
+                'keterangan' => '',
+            ],
+        ]);
+
+        // 1. Verify formOptions parses embedded Master status (| V, | O) and separates Quality sub-machines
+        $svc = app(\App\Services\IkDashboardService::class);
+        $opts = $svc->getFindingFormOptions();
+        $this->assertCount(2, $opts['allUnitsGrouped']['Quality']);
+        $m507Docs = array_values(array_filter($opts['masterDocs'], fn ($d) => $d['mesin'] === 'Mill 507'));
+        $this->assertCount(2, $m507Docs);
+        $this->assertSame('V', $m507Docs[0]['latest_status']);
+        $this->assertSame('1', $m507Docs[0]['rev']);
+        $this->assertSame('O', $m507Docs[1]['latest_status']);
+
+        // 2. Verify /temuan renders strict unit-filtered Master IK picker with per-IK status buttons and no "Tampilkan Semua IK"
+        $this->get('/temuan')
+            ->assertOk()
+            ->assertSee('addMasterIkListBox')
+            ->assertSee('addUnitSelect')
+            ->assertSee("setDocStatus(doc, 'O')", false)
+            ->assertSee("setDocStatus(doc, 'X')", false)
+            ->assertSee("setDocStatus(doc, 'V')", false)
+            ->assertDontSee('Tampilkan Semua IK');
+
+        // 3. Verify batch store saves multiple IK statuses for selected unit cleanly
+        $this->postJson('/temuan', [
+            'audit_date' => '2026-12-29',
+            'kelompok' => 'Tubing Ekspansi',
+            'unit_dashboard' => 'Mill 507',
+            'mesin' => 'Mill 507',
+            'auditor' => 'QA Inspector',
+            'temuan' => 'IK Cooling buram',
+            'items_json' => json_encode([
+                [
+                    'no_dokumen' => 'PRD/PP-SKF/IK/02-15',
+                    'nama_dokumen' => 'Welding',
+                    'jenis_dokumen' => 'Instruksi Kerja',
+                    'rev_dok' => '1',
+                    'status' => 'V',
+                    'pic' => 'Dwi Budi',
+                    'is_primary' => false,
+                ],
+                [
+                    'no_dokumen' => 'PRD/PP-SKF/IK/02-16',
+                    'nama_dokumen' => 'Cooling Section',
+                    'jenis_dokumen' => 'Instruksi Kerja',
+                    'rev_dok' => '0',
+                    'status' => 'O',
+                    'pic' => 'Dwi Budi',
+                    'is_primary' => true,
+                ],
+            ]),
+        ])
+            ->assertStatus(201)
+            ->assertJsonPath('ok', true)
+            ->assertJsonCount(2, 'records');
+
+        $this->assertDatabaseHas('ik_audit_records', [
+            'unit_dashboard' => 'Mill 507',
+            'no_dokumen' => 'PRD/PP-SKF/IK/02-15',
+            'status' => 'V',
+        ]);
+        $this->assertDatabaseHas('ik_audit_records', [
+            'unit_dashboard' => 'Mill 507',
+            'no_dokumen' => 'PRD/PP-SKF/IK/02-16',
+            'status' => 'O',
+            'temuan' => 'IK Cooling buram',
+        ]);
+    }
 }

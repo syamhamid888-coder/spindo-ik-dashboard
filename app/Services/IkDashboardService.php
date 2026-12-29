@@ -568,7 +568,7 @@ class IkDashboardService
 
     public function getFindingFormOptions(array $existingMonths = []): array
     {
-        // All units across ALL kelompoks
+        // All units / machines across ALL kelompoks (1:1 with sheet Master)
         $unitRows = Schema::hasTable('ik_kelompok_units')
             ? DB::table('ik_kelompok_units')
                 ->select('kelompok', 'unit_dashboard', 'mesin_master', DB::raw('MIN(sort_order) as sort_order'))
@@ -580,36 +580,100 @@ class IkDashboardService
         $allUnitsGrouped = [];
         $unitLookup = [];
         foreach ($unitRows as $u) {
-            if (! isset($unitLookup[$u->kelompok.'||'.$u->unit_dashboard])) {
-                $unitLookup[$u->kelompok.'||'.$u->unit_dashboard] = true;
+            $mesinMaster = trim((string) ($u->mesin_master ?: $u->unit_dashboard));
+            $dedupKey = strtolower($u->kelompok.'||'.$u->unit_dashboard.'||'.$mesinMaster);
+            if (! isset($unitLookup[$dedupKey])) {
+                $unitLookup[$dedupKey] = true;
+                $label = strcasecmp($u->unit_dashboard, $mesinMaster) === 0
+                    ? $u->unit_dashboard
+                    : ($u->unit_dashboard.' — '.$mesinMaster);
                 $allUnitsGrouped[$u->kelompok][] = [
                     'kelompok' => $u->kelompok,
                     'unit' => $u->unit_dashboard,
-                    'mesin' => $u->mesin_master,
+                    'mesin' => $mesinMaster,
+                    'label' => $label,
                 ];
             }
         }
 
-        // All master documents (IK, Daily Check, Lampiran, Form, Prosedur)
+        // Latest audit status per (unit/mesin, no_dokumen / nama_dokumen) so each Master IK shows its latest status
+        $latestStatusByCode = [];
+        $latestStatusByName = [];
+        if (Schema::hasTable('ik_audit_records')) {
+            $auditStatusRows = DB::table('ik_audit_records')
+                ->select('unit_dashboard', 'mesin', 'no_dokumen', 'nama_dokumen', 'status', 'audit_month')
+                ->whereIn('status', ['V', 'O', 'X'])
+                ->orderByDesc('audit_month')
+                ->orderByDesc('id')
+                ->get();
+
+            foreach ($auditStatusRows as $ar) {
+                $uKey = strtolower(trim((string) $ar->unit_dashboard));
+                $mKey = strtolower(trim((string) ($ar->mesin ?: $ar->unit_dashboard)));
+                $noKey = strtolower(trim((string) $ar->no_dokumen));
+                $nmKey = strtolower(trim((string) $ar->nama_dokumen));
+                $payload = ['status' => strtoupper(trim((string) $ar->status)), 'month' => (string) $ar->audit_month];
+
+                if ($noKey !== '' && $noKey !== '-' && $noKey !== '—') {
+                    $latestStatusByCode[$mKey.'|'.$noKey] ??= $payload;
+                    $latestStatusByCode[$uKey.'|'.$noKey] ??= $payload;
+                }
+                if ($nmKey !== '') {
+                    $latestStatusByName[$mKey.'|'.$nmKey] ??= $payload;
+                    $latestStatusByName[$uKey.'|'.$nmKey] ??= $payload;
+                }
+            }
+        }
+
+        // All master documents from sheet Master (IK, Daily Check, Lampiran, Form, Prosedur)
         $masterDocs = Schema::hasTable('ik_master_documents')
             ? DB::table('ik_master_documents')
                 ->select('id', 'kelompok', 'unit_dashboard', 'mesin', 'jenis_dokumen', 'kategori_utama', 'no_dokumen', 'nama_dokumen', 'rev', 'pic', 'lokasi_dok')
                 ->orderBy('kelompok')
                 ->orderBy('unit_dashboard')
-                ->orderBy('no_dokumen')
+                ->orderBy('mesin')
+                ->orderBy('id')
                 ->get()
-                ->map(fn ($d) => [
-                    'id' => (int) $d->id,
-                    'kelompok' => $d->kelompok,
-                    'unit' => $d->unit_dashboard,
-                    'jenis' => $d->jenis_dokumen,
-                    'kategori' => $d->kategori_utama,
-                    'no_dok' => $d->no_dokumen,
-                    'nama_dok' => $d->nama_dokumen,
-                    'rev' => $d->rev,
-                    'pic' => $d->pic,
-                    'lokasi' => $d->lokasi_dok,
-                ])
+                ->map(function ($d) use ($latestStatusByCode, $latestStatusByName) {
+                    $rawRev = trim((string) ($d->rev ?? ''));
+                    $masterStatus = '';
+                    $cleanRev = $rawRev;
+                    if (preg_match('/^(.*?)\|\s*([VOX])\b/i', $rawRev, $rm)) {
+                        $cleanRev = trim($rm[1]);
+                        $masterStatus = strtoupper($rm[2]);
+                    }
+
+                    $uKey = strtolower(trim((string) $d->unit_dashboard));
+                    $mKey = strtolower(trim((string) ($d->mesin ?: $d->unit_dashboard)));
+                    $noKey = strtolower(trim((string) $d->no_dokumen));
+                    $nmKey = strtolower(trim((string) $d->nama_dokumen));
+
+                    $auditMatch = null;
+                    if ($noKey !== '' && $noKey !== '-' && $noKey !== '—') {
+                        $auditMatch = $latestStatusByCode[$mKey.'|'.$noKey] ?? ($latestStatusByCode[$uKey.'|'.$noKey] ?? null);
+                    }
+                    if (! $auditMatch && $nmKey !== '') {
+                        $auditMatch = $latestStatusByName[$mKey.'|'.$nmKey] ?? ($latestStatusByName[$uKey.'|'.$nmKey] ?? null);
+                    }
+
+                    return [
+                        'id' => (int) $d->id,
+                        'kelompok' => $d->kelompok,
+                        'unit' => $d->unit_dashboard,
+                        'mesin' => trim((string) ($d->mesin ?: $d->unit_dashboard)),
+                        'jenis' => $d->jenis_dokumen,
+                        'kategori' => $d->kategori_utama,
+                        'no_dok' => $d->no_dokumen,
+                        'nama_dok' => $d->nama_dokumen,
+                        'rev' => $cleanRev !== '' ? $cleanRev : '-',
+                        'rev_raw' => $rawRev,
+                        'pic' => $d->pic,
+                        'lokasi' => $d->lokasi_dok,
+                        'master_status' => $masterStatus,
+                        'latest_status' => $auditMatch['status'] ?? $masterStatus,
+                        'latest_month' => $auditMatch['month'] ?? '',
+                    ];
+                })
                 ->values()
                 ->toArray()
             : [];

@@ -79,6 +79,7 @@ class DashboardController extends Controller
 
     public function temuanStore(Request $request)
     {
+        $hasBatch = trim((string) $request->input('items_json', '')) !== '';
         $validated = $request->validate([
             'audit_date' => ['nullable', 'date_format:Y-m-d', 'required_without:audit_month'],
             'audit_month' => ['nullable', 'regex:/^\d{4}-\d{2}$/', 'required_without:audit_date'],
@@ -87,9 +88,9 @@ class DashboardController extends Controller
             'mesin' => ['nullable', 'string', 'max:120'],
             'jenis_dokumen' => ['nullable', 'string', 'max:120'],
             'no_dokumen' => ['nullable', 'string', 'max:150'],
-            'nama_dokumen' => ['required', 'string', 'max:500'],
+            'nama_dokumen' => [$hasBatch ? 'nullable' : 'required', 'string', 'max:500'],
             'rev_dok' => ['nullable', 'string', 'max:40'],
-            'status' => ['required', 'in:V,O,X'],
+            'status' => [$hasBatch ? 'nullable' : 'required', 'in:V,O,X'],
             'temuan' => ['nullable', 'string', 'max:2000'],
             'keterangan' => ['nullable', 'string', 'max:2000'],
             'lokasi_dokumen' => ['nullable', 'string', 'max:500'],
@@ -97,6 +98,7 @@ class DashboardController extends Controller
             'auditor' => ['nullable', 'string', 'max:120'],
             'evidence_url' => ['nullable', 'string', 'max:1000'],
             'evidence_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,gif,pdf', 'max:4096'],
+            'items_json' => ['nullable', 'string'],
         ]);
 
         if ($request->hasFile('evidence_file')) {
@@ -108,8 +110,68 @@ class DashboardController extends Controller
             }
         }
 
+        $ikIndex = $this->driveIk->buildFileIndex(false);
+
+        if ($hasBatch) {
+            $batchItems = json_decode((string) $validated['items_json'], true);
+            if (! is_array($batchItems) || empty($batchItems)) {
+                return response()->json(['ok' => false, 'message' => 'Daftar IK yang dipilih tidak valid.'], 422);
+            }
+
+            $createdRecords = [];
+            foreach ($batchItems as $idx => $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+                $itemStatus = strtoupper(trim((string) ($item['status'] ?? '')));
+                $itemNama = trim((string) ($item['nama_dokumen'] ?? ''));
+                if (! in_array($itemStatus, ['V', 'O', 'X'], true) || $itemNama === '') {
+                    continue;
+                }
+                $isPrimary = ! empty($item['is_primary']) || (count($batchItems) === 1 && $idx === 0);
+                $itemPayload = [
+                    'audit_date' => $validated['audit_date'] ?? null,
+                    'audit_month' => $validated['audit_month'] ?? null,
+                    'kelompok' => $validated['kelompok'],
+                    'unit_dashboard' => $validated['unit_dashboard'],
+                    'mesin' => $validated['mesin'] ?? $validated['unit_dashboard'],
+                    'jenis_dokumen' => trim((string) ($item['jenis_dokumen'] ?? 'Instruksi Kerja')) ?: 'Instruksi Kerja',
+                    'no_dokumen' => trim((string) ($item['no_dokumen'] ?? '')),
+                    'nama_dokumen' => $itemNama,
+                    'rev_dok' => trim((string) ($item['rev_dok'] ?? '')),
+                    'status' => $itemStatus,
+                    'temuan' => trim((string) ($item['temuan'] ?? ($isPrimary ? ($validated['temuan'] ?? '') : ''))),
+                    'keterangan' => trim((string) ($item['keterangan'] ?? ($isPrimary ? ($validated['keterangan'] ?? '') : ''))),
+                    'lokasi_dokumen' => trim((string) ($item['lokasi_dokumen'] ?? ($validated['lokasi_dokumen'] ?? ''))),
+                    'pic' => trim((string) ($item['pic'] ?? ($validated['pic'] ?? ''))),
+                    'auditor' => $validated['auditor'] ?? '',
+                    'evidence_url' => $isPrimary ? ($validated['evidence_url'] ?? '') : '',
+                ];
+                $rec = $this->dashboard->createManualAuditRecord($itemPayload);
+                $match = $this->driveIk->matchDocument($rec['no_dok'] ?? '', $ikIndex);
+                $rec['ik_file'] = $match;
+                $rec['has_ik_file'] = $match ? 'yes' : 'no';
+                $createdRecords[] = $rec;
+            }
+
+            if (empty($createdRecords)) {
+                return response()->json(['ok' => false, 'message' => 'Pilih minimal satu dokumen IK beserta statusnya (O / X / V).'], 422);
+            }
+
+            $cnt = count($createdRecords);
+
+            return response()->json([
+                'ok' => true,
+                'message' => $cnt === 1
+                    ? 'Temuan baru berhasil ditambahkan & tersimpan permanen di Neon.'
+                    : "Berhasil menyimpan {$cnt} hasil audit IK untuk {$validated['unit_dashboard']} & tersimpan permanen di Neon.",
+                'record' => $createdRecords[0],
+                'records' => $createdRecords,
+            ], 201);
+        }
+
         $record = $this->dashboard->createManualAuditRecord($validated);
-        $match = $this->driveIk->matchDocument($record['no_dok'] ?? '');
+        $match = $this->driveIk->matchDocument($record['no_dok'] ?? '', $ikIndex);
         $record['ik_file'] = $match;
         $record['has_ik_file'] = $match ? 'yes' : 'no';
 
@@ -117,6 +179,7 @@ class DashboardController extends Controller
             'ok' => true,
             'message' => 'Temuan baru berhasil ditambahkan & tersimpan permanen di Neon.',
             'record' => $record,
+            'records' => [$record],
         ], 201);
     }
 
