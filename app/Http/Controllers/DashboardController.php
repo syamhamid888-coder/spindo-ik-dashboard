@@ -98,6 +98,8 @@ class DashboardController extends Controller
             'auditor' => ['nullable', 'string', 'max:120'],
             'evidence_url' => ['nullable', 'string', 'max:1000'],
             'evidence_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,gif,pdf', 'max:4096'],
+            'evidence_files' => ['nullable', 'array'],
+            'evidence_files.*' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp,gif,pdf', 'max:4096'],
             'items_json' => ['nullable', 'string'],
         ]);
 
@@ -129,6 +131,24 @@ class DashboardController extends Controller
                     continue;
                 }
                 $isPrimary = ! empty($item['is_primary']) || (count($batchItems) === 1 && $idx === 0);
+
+                // Resolve per-IK uploaded photo file (if attached on this IK card)
+                $itemEvidenceUrl = trim((string) ($item['evidence_url'] ?? ''));
+                $fileKey = (string) ($item['file_key'] ?? $idx);
+                if ($request->hasFile("evidence_files.{$fileKey}")) {
+                    try {
+                        $uploadedItem = $this->uploader->upload(
+                            $request->file("evidence_files.{$fileKey}"),
+                            $validated['unit_dashboard']
+                        );
+                        $itemEvidenceUrl = $uploadedItem['url'];
+                    } catch (Throwable $e) {
+                        return response()->json(['ok' => false, 'message' => "Upload foto untuk {$itemNama} gagal: ".$e->getMessage()], 422);
+                    }
+                } elseif ($itemEvidenceUrl === '' && $isPrimary) {
+                    $itemEvidenceUrl = (string) ($validated['evidence_url'] ?? '');
+                }
+
                 $itemPayload = [
                     'audit_date' => $validated['audit_date'] ?? null,
                     'audit_month' => $validated['audit_month'] ?? null,
@@ -142,10 +162,10 @@ class DashboardController extends Controller
                     'status' => $itemStatus,
                     'temuan' => trim((string) ($item['temuan'] ?? ($isPrimary ? ($validated['temuan'] ?? '') : ''))),
                     'keterangan' => trim((string) ($item['keterangan'] ?? ($isPrimary ? ($validated['keterangan'] ?? '') : ''))),
-                    'lokasi_dokumen' => trim((string) ($item['lokasi_dokumen'] ?? ($validated['lokasi_dokumen'] ?? ''))),
+                    'lokasi_dokumen' => trim((string) ($item['lokasi_dokumen'] ?? ($isPrimary ? ($validated['lokasi_dokumen'] ?? '') : ''))),
                     'pic' => trim((string) ($item['pic'] ?? ($validated['pic'] ?? ''))),
                     'auditor' => $validated['auditor'] ?? '',
-                    'evidence_url' => $isPrimary ? ($validated['evidence_url'] ?? '') : '',
+                    'evidence_url' => $itemEvidenceUrl,
                 ];
                 $rec = $this->dashboard->createManualAuditRecord($itemPayload);
                 $match = $this->driveIk->matchDocument($rec['no_dok'] ?? '', $ikIndex);

@@ -470,12 +470,12 @@
 
                         {{-- Filtered Master Document List (Strictly matching chosen Unit/Mesin) --}}
                         <div x-show="addForm.unit_dashboard" x-cloak
-                             class="max-h-64 overflow-y-auto spindo-scroll rounded-xl border border-black/8 dark:border-white/10 bg-white dark:bg-[#14161A] divide-y divide-neutral-100 dark:divide-white/5">
+                             class="max-h-[420px] overflow-y-auto spindo-scroll rounded-xl border border-black/8 dark:border-white/10 bg-white dark:bg-[#14161A] divide-y divide-neutral-100 dark:divide-white/5">
                             <template x-for="doc in filteredMasterDocs" :key="doc.id">
                                 <div :class="addForm.selected_doc_id === doc.id
-                                        ? 'bg-red-50/70 dark:bg-red-950/35'
-                                        : (docStatusMap[doc.id] ? 'bg-neutral-50/80 dark:bg-white/[0.03]' : 'hover:bg-neutral-50/70 dark:hover:bg-white/[0.03]')"
-                                     class="px-3 py-2.5 transition space-y-2">
+                                        ? 'bg-red-50/50 dark:bg-red-950/25'
+                                        : (docStatusMap[doc.id] ? 'bg-neutral-50/80 dark:bg-white/[0.03]' : 'hover:bg-neutral-50/60 dark:hover:bg-white/[0.02]')"
+                                     class="px-3 py-3 transition space-y-2.5">
                                     {{-- Top Info (click to focus doc details) --}}
                                     <div @click="selectMasterDoc(doc)" class="flex items-start justify-between gap-2 cursor-pointer">
                                         <div class="min-w-0 flex-1">
@@ -516,6 +516,118 @@
                                             V • Sesuai
                                         </button>
                                     </div>
+
+                                    {{-- Lokasi Dokumen (Always shown on every IK card) --}}
+                                    <div class="flex items-center gap-2">
+                                        <label class="text-[10px] font-bold text-neutral-500 uppercase whitespace-nowrap shrink-0">Lokasi Dokumen:</label>
+                                        <input type="text"
+                                               :value="getDocDetail(doc).lokasi_dokumen"
+                                               @input="updateDocDetail(doc, 'lokasi_dokumen', $event.target.value)"
+                                               placeholder="Mis. panel forming / meja welding / papan hijau..."
+                                               class="spindo-input w-full rounded-xl bg-white dark:bg-[#14161A] py-1 px-2.5 text-[11px]">
+                                    </div>
+
+                                    {{-- Conditional Panel when O (Temuan / Revisi) --}}
+                                    <template x-if="docStatusMap[doc.id] === 'O'">
+                                        <div class="rounded-xl bg-amber-50/80 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/60 p-3 space-y-2.5">
+                                            <div>
+                                                <label class="block text-[10px] font-extrabold text-amber-800 dark:text-amber-300 uppercase mb-1">Nama Temuan</label>
+                                                <input type="text"
+                                                       :value="getDocDetail(doc).temuan"
+                                                       @input="updateDocDetail(doc, 'temuan', $event.target.value)"
+                                                       placeholder="Mis. revisi belum update, IK kotor/rusak, belum TTD..."
+                                                       class="spindo-input w-full rounded-xl bg-white dark:bg-[#14161A] py-1.5 px-2.5 text-[11px]">
+                                            </div>
+                                            <div>
+                                                <label class="block text-[10px] font-extrabold text-amber-800 dark:text-amber-300 uppercase mb-1">Foto Evidence</label>
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#111111] dark:bg-white dark:text-[#111111] text-white text-[10.5px] font-bold hover:opacity-90 transition cursor-pointer">
+                                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4"/></svg>
+                                                        Pilih File
+                                                        <input type="file" accept="image/*,.pdf" class="hidden" @change="handleDocFileSelect($event, doc)">
+                                                    </label>
+                                                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-[10.5px] font-bold transition cursor-pointer">
+                                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                                                        Buka Kamera
+                                                        <input type="file" accept="image/*" capture="environment" class="hidden" @change="handleDocFileSelect($event, doc)">
+                                                    </label>
+                                                </div>
+                                                <template x-if="getDocDetail(doc).fileName">
+                                                    <div class="mt-2 flex items-center gap-2.5 p-2 rounded-xl bg-white dark:bg-[#14161A] border border-amber-200 dark:border-amber-800/40">
+                                                        <template x-if="getDocDetail(doc).previewUrl">
+                                                            <img :src="getDocDetail(doc).previewUrl" alt="Preview" class="w-11 h-11 rounded-lg object-cover shrink-0">
+                                                        </template>
+                                                        <div class="min-w-0 flex-1">
+                                                            <p class="text-[11px] font-bold truncate" x-text="getDocDetail(doc).fileName"></p>
+                                                            <p class="text-[10px] text-emerald-600 font-semibold" x-text="getDocDetail(doc).fileSizeLabel"></p>
+                                                        </div>
+                                                        <button type="button" @click="clearDocFile(doc)" class="px-2.5 py-1 rounded-full bg-red-50 text-[#ED1B24] text-[10px] font-bold cursor-pointer">Hapus</button>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                            <div>
+                                                <label class="block text-[10px] font-extrabold text-amber-800 dark:text-amber-300 uppercase mb-1">Keterangan</label>
+                                                <textarea rows="2"
+                                                          :value="getDocDetail(doc).keterangan"
+                                                          @input="updateDocDetail(doc, 'keterangan', $event.target.value)"
+                                                          placeholder="Catatan / tindak lanjut temuan..."
+                                                          class="w-full rounded-xl border border-amber-200 dark:border-amber-800/60 bg-white dark:bg-[#14161A] px-2.5 py-1.5 text-[11px] focus:outline-none focus:border-amber-500"></textarea>
+                                            </div>
+                                        </div>
+                                    </template>
+
+                                    {{-- Conditional Panel when X (Tidak Ada di Lapangan) --}}
+                                    <template x-if="docStatusMap[doc.id] === 'X'">
+                                        <div class="rounded-xl bg-red-50/85 dark:bg-red-950/30 border border-red-200 dark:border-red-800/60 p-3 space-y-2.5">
+                                            <div class="flex items-center gap-1.5 text-[10px] font-extrabold text-[#ED1B24] uppercase">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-[#ED1B24]"></span>
+                                                Sama sekali tidak ada dokumen di lapangan
+                                            </div>
+                                            <div>
+                                                <label class="block text-[10px] font-extrabold text-[#B91C1C] dark:text-red-300 uppercase mb-1">Keterangan Temuan</label>
+                                                <input type="text"
+                                                       :value="getDocDetail(doc).temuan"
+                                                       @input="updateDocDetail(doc, 'temuan', $event.target.value)"
+                                                       placeholder="Mis. dokumen tidak ada sama sekali di area mesin..."
+                                                       class="spindo-input w-full rounded-xl bg-white dark:bg-[#14161A] py-1.5 px-2.5 text-[11px]">
+                                            </div>
+                                            <div>
+                                                <label class="block text-[10px] font-extrabold text-[#B91C1C] dark:text-red-300 uppercase mb-1">Foto Evidence</label>
+                                                <div class="flex flex-wrap items-center gap-2">
+                                                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#111111] dark:bg-white dark:text-[#111111] text-white text-[10.5px] font-bold hover:opacity-90 transition cursor-pointer">
+                                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0-12l-4 4m4-4l4 4"/></svg>
+                                                        Pilih File
+                                                        <input type="file" accept="image/*,.pdf" class="hidden" @change="handleDocFileSelect($event, doc)">
+                                                    </label>
+                                                    <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#ED1B24] hover:bg-[#B91C1C] text-white text-[10.5px] font-bold transition cursor-pointer">
+                                                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                                                        Buka Kamera
+                                                        <input type="file" accept="image/*" capture="environment" class="hidden" @change="handleDocFileSelect($event, doc)">
+                                                    </label>
+                                                </div>
+                                                <template x-if="getDocDetail(doc).fileName">
+                                                    <div class="mt-2 flex items-center gap-2.5 p-2 rounded-xl bg-white dark:bg-[#14161A] border border-red-200 dark:border-red-800/40">
+                                                        <template x-if="getDocDetail(doc).previewUrl">
+                                                            <img :src="getDocDetail(doc).previewUrl" alt="Preview" class="w-11 h-11 rounded-lg object-cover shrink-0">
+                                                        </template>
+                                                        <div class="min-w-0 flex-1">
+                                                            <p class="text-[11px] font-bold truncate" x-text="getDocDetail(doc).fileName"></p>
+                                                            <p class="text-[10px] text-emerald-600 font-semibold" x-text="getDocDetail(doc).fileSizeLabel"></p>
+                                                        </div>
+                                                        <button type="button" @click="clearDocFile(doc)" class="px-2.5 py-1 rounded-full bg-red-50 text-[#ED1B24] text-[10px] font-bold cursor-pointer">Hapus</button>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                            <div>
+                                                <label class="block text-[10px] font-extrabold text-[#B91C1C] dark:text-red-300 uppercase mb-1">Keterangan</label>
+                                                <textarea rows="2"
+                                                          :value="getDocDetail(doc).keterangan"
+                                                          @input="updateDocDetail(doc, 'keterangan', $event.target.value)"
+                                                          placeholder="Catatan / konfirmasi PIC / rencana penggantian..."
+                                                          class="w-full rounded-xl border border-red-200 dark:border-red-800/60 bg-white dark:bg-[#14161A] px-2.5 py-1.5 text-[11px] focus:outline-none focus:border-[#ED1B24]"></textarea>
+                                            </div>
+                                        </div>
+                                    </template>
                                 </div>
                             </template>
                             <div x-show="filteredMasterDocs.length === 0" class="px-3 py-5 text-center text-xs text-neutral-500">
@@ -929,6 +1041,7 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
         unitPicker: { open: false, search: '' },
         docPicker: { search: '', open: true },
         docStatusMap: {},
+        docDetailsMap: {},
         editIkPicker: { open: false, search: '', folder: '' },
 
         addModal: {
@@ -1189,6 +1302,91 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
             return sum;
         },
 
+        getDocDetail(doc) {
+            const key = String(doc.id);
+            if (!this.docDetailsMap[key]) {
+                return {
+                    temuan: '',
+                    keterangan: '',
+                    lokasi_dokumen: (doc.lokasi && doc.lokasi !== '-') ? doc.lokasi : '',
+                    file: null,
+                    previewUrl: '',
+                    fileName: '',
+                    fileSizeLabel: '',
+                };
+            }
+            return this.docDetailsMap[key];
+        },
+
+        ensureDocDetail(doc) {
+            const key = String(doc.id);
+            if (!this.docDetailsMap[key]) {
+                this.docDetailsMap = {
+                    ...this.docDetailsMap,
+                    [key]: {
+                        temuan: '',
+                        keterangan: '',
+                        lokasi_dokumen: (doc.lokasi && doc.lokasi !== '-') ? doc.lokasi : '',
+                        file: null,
+                        previewUrl: '',
+                        fileName: '',
+                        fileSizeLabel: '',
+                    },
+                };
+            }
+            return this.docDetailsMap[key];
+        },
+
+        updateDocDetail(doc, field, value) {
+            const key = String(doc.id);
+            const cur = this.ensureDocDetail(doc);
+            this.docDetailsMap = {
+                ...this.docDetailsMap,
+                [key]: { ...cur, [field]: value },
+            };
+            if (String(this.addForm.selected_doc_id) === key && ['temuan', 'keterangan', 'lokasi_dokumen'].includes(field)) {
+                this.addForm[field] = value;
+            }
+        },
+
+        async handleDocFileSelect(event, doc) {
+            const raw = event.target.files?.[0];
+            if (!raw) return;
+            const processed = await compressImageIfNeeded(raw);
+            const key = String(doc.id);
+            const cur = this.ensureDocDetail(doc);
+            if (cur.previewUrl) URL.revokeObjectURL(cur.previewUrl);
+            this.docDetailsMap = {
+                ...this.docDetailsMap,
+                [key]: {
+                    ...cur,
+                    file: processed,
+                    fileName: processed.name,
+                    fileSizeLabel: (processed.size / 1024).toFixed(0) + ' KB • Siap diupload',
+                    previewUrl: processed.type.startsWith('image/') ? URL.createObjectURL(processed) : '',
+                },
+            };
+            event.target.value = '';
+        },
+
+        clearDocFile(doc) {
+            const key = String(doc.id);
+            const cur = this.docDetailsMap[key];
+            if (!cur) return;
+            if (cur.previewUrl) URL.revokeObjectURL(cur.previewUrl);
+            this.docDetailsMap = {
+                ...this.docDetailsMap,
+                [key]: { ...cur, file: null, previewUrl: '', fileName: '', fileSizeLabel: '' },
+            };
+        },
+
+        clearAllDocFiles() {
+            Object.values(this.docDetailsMap || {}).forEach((d) => {
+                if (d?.previewUrl) URL.revokeObjectURL(d.previewUrl);
+            });
+            this.docDetailsMap = {};
+        },
+
         setDocStatus(doc, status) {
             const next = { ...(this.docStatusMap || {}) };
             if (next[doc.id] === status) {
@@ -1198,6 +1396,7 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
             }
             next[doc.id] = status;
             this.docStatusMap = next;
+            this.ensureDocDetail(doc);
             this.selectMasterDoc(doc, status);
         },
 
@@ -1210,6 +1409,7 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
 
         clearBatchStatusSelection() {
             this.docStatusMap = {};
+            this.clearAllDocFiles();
         },
 
         showToast(message, type = 'success') {
@@ -1219,6 +1419,7 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
 
         openAdd() {
             this.clearFile('add');
+            this.clearAllDocFiles();
             this.docPicker.search = '';
             this.docStatusMap = {};
             this.addModal.error = '';
@@ -1301,6 +1502,7 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
             this.addForm.mesin = parts[2] || parts[1] || '';
             this.docPicker.search = '';
             this.docStatusMap = {};
+            this.clearAllDocFiles();
             this.addForm.selected_doc_id = null;
             this.addForm.no_dokumen = '';
             this.addForm.nama_dokumen = '';
@@ -1372,21 +1574,27 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
                     }
                 });
 
-                if (batchEntries.length > 1) {
+                if (batchEntries.length >= 1) {
                     const docsById = new Map((this.unitMasterDocs || []).map((d) => [String(d.id), d]));
-                    const itemsPayload = batchEntries.map(([docId, st]) => {
+                    const itemsPayload = batchEntries.map(([docId, st], idx) => {
                         const doc = docsById.get(String(docId));
+                        const det = this.docDetailsMap[String(docId)] || {};
                         const isPrimary = String(docId) === String(this.addForm.selected_doc_id);
+                        const fileKey = String(idx);
+                        if (det.file) {
+                            fd.append(`evidence_files[${fileKey}]`, det.file, det.file.name);
+                        }
                         return {
+                            file_key: fileKey,
                             no_dokumen: isPrimary ? (this.addForm.no_dokumen || doc?.no_dok || '') : (doc?.no_dok || ''),
                             nama_dokumen: isPrimary ? (this.addForm.nama_dokumen || doc?.nama_dok || '') : (doc?.nama_dok || ''),
                             jenis_dokumen: isPrimary ? (this.addForm.jenis_dokumen || doc?.jenis || 'Instruksi Kerja') : (doc?.jenis || 'Instruksi Kerja'),
                             rev_dok: isPrimary ? (this.addForm.rev_dok || (doc?.rev !== '-' ? doc?.rev : '')) : (doc?.rev && doc.rev !== '-' ? doc.rev : ''),
                             status: st,
                             pic: isPrimary ? (this.addForm.pic || (doc?.pic !== '-' ? doc?.pic : '')) : (doc?.pic && doc.pic !== '-' ? doc.pic : ''),
-                            lokasi_dokumen: isPrimary ? (this.addForm.lokasi_dokumen || (doc?.lokasi !== '-' ? doc?.lokasi : '')) : (doc?.lokasi && doc.lokasi !== '-' ? doc.lokasi : ''),
-                            temuan: isPrimary ? (this.addForm.temuan || '') : '',
-                            keterangan: isPrimary ? (this.addForm.keterangan || '') : '',
+                            lokasi_dokumen: (det.lokasi_dokumen !== undefined && det.lokasi_dokumen !== '') ? det.lokasi_dokumen : (isPrimary ? (this.addForm.lokasi_dokumen || '') : ((doc?.lokasi && doc.lokasi !== '-') ? doc.lokasi : '')),
+                            temuan: (det.temuan !== undefined && det.temuan !== '') ? det.temuan : (isPrimary ? (this.addForm.temuan || '') : ''),
+                            keterangan: (det.keterangan !== undefined && det.keterangan !== '') ? det.keterangan : (isPrimary ? (this.addForm.keterangan || '') : ''),
                             is_primary: isPrimary,
                         };
                     }).filter((it) => it.nama_dokumen.trim() !== '');
@@ -1419,6 +1627,7 @@ window.temuanManager = function ({ rows, counts, formOptions, ikDriveOptions = [
                 }
                 this.page = 1;
                 this.clearFile('add');
+                this.clearAllDocFiles();
                 this.docStatusMap = {};
                 this.addModal.open = false;
                 this.showToast(data.message || 'Temuan baru berhasil ditambahkan.', 'success');
